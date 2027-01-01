@@ -17,6 +17,8 @@ npm run demo
 
 Choose Preview as admin or Preview as driver. The demo uses memory-only fixtures. Refresh resets changes. Do not enter real credentials in demo mode. The standalone demo uses the same components and can be generated with `npm run preview:export`. Open dist-demo.html in a browser. Never publish this file to the production host.
 
+Generate the visual comparison with `node design/compare.mjs export`. Open dist-demo.html and choose a theme and viewport.
+
 ## Code map
 
 | Path | Responsibility |
@@ -61,4 +63,4 @@ List tools reject outputs above 200 records. The web snapshot rejects more than 
 
 ## Current boundaries
 
-This release covers shared vehicles, rates, driver credentials, assignment, trip submission, approval, edit, rejection, void, reports, printing, expenses, document dates, snoozes, renewal history and Discord reminders. The old Telegram agent, multi-channel notification preferences, direct PDF attachment sharing, advanced export presets, PDF template parity and full legacy backup UI have not been ported. Browser printing can save a PDF. Web Share sends a text summary when available. The first self-hosted configuration still uses Google via Firebase. Keycloak is a future adapter.
+This release covers shared vehicles, rates, driver credentials, assignment, trip submission, approval, edit, rejection, void, reports, printing, expenses, document dates, snoozes, renewal history and Discord reminders. The old Telegram agent, multi-channel notification preferences, direct PDF attachment sharing, advanced export presets, PDF template parity and full legacy backup UI have not been ported. Browser printing can save a PDF. Web Share sends a text summary when available. [Shared Supabase setup](docs/shared.md) keeps PitStop as the source for linked compliance dates. The first self-hosted configuration still uses Google via Firebase. Keycloak is a future adapter.

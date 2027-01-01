@@ -112,7 +112,7 @@ export async function mcp(q: Query, a: Actor, msg: any) {
       active_assignments:
         "select j.id,j.date,j.time,v.registration from jobs j join vehicles v on j.vehicle=v.id where j.status<>'Completed'",
       document_expiries:
-        "select registration,kind,expiry from documents join vehicles on vehicle=vehicles.id where active order by expiry",
+        "select registration,kind,expiry from fleet_documents join vehicles on vehicle=vehicles.id where active order by expiry",
     };
     if (!Object.hasOwn(queries, name)) throw Error("invalid");
     data = await q(queries[name] + " limit 201");

@@ -65,7 +65,7 @@ export async function snapshot(q: Query, actor: Actor) {
       : [],
     documents: admin
       ? await q(
-          "select *,expiry::text as expiry,until::text as until from documents order by documents.expiry",
+          "select *,expiry::text as expiry,until::text as until from fleet_documents order by fleet_documents.expiry",
         )
       : [],
     history: admin
@@ -74,7 +74,7 @@ export async function snapshot(q: Query, actor: Actor) {
         )
       : [],
     expenses: admin
-      ? await q("select *,date::text as date from expenses order by expenses.date desc")
+      ? await q("select id,vehicle,date::text as date,description,amount::float8 as amount from fleet_expenses order by fleet_expenses.date desc")
       : [],
   };
 }
@@ -260,7 +260,7 @@ export async function change(
       break;
     case "renew":
       rows = await q(
-        "insert into documents(vehicle,kind,expiry) values($1,$2,$3) on conflict(vehicle,kind) do update set expiry=excluded.expiry,until=null returning id",
+        "select renew_document($1,$2,$3) as id",
         p.vehicle,
         p.kind,
         p.expiry,
@@ -275,7 +275,7 @@ export async function change(
     case "snooze":
       if (days(p.until) < 1 || days(p.until) > 30) throw Error("date");
       rows = await q(
-        "update documents set until=$2 where id=$1 returning id",
+        "select id from snooze_document($1,$2) as id where id is not null",
         p.id,
         p.until,
       );

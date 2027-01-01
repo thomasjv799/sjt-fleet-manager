@@ -1,0 +1,12 @@
+# One Supabase database for PitStop and SJT
+
+Start with empty SJT trips, accounts and billing. Keep existing PitStop data in place. No Firestore import or duplicate renewal schedule is required.
+
+1. Rehearse db/001.sql and db/002-pitstop.sql on an isolated Postgres 17 database with the same PitStop schema. tests/shared.sql is a CI fixture only. Never run the fixture on an existing project.
+2. After approval and recovery checks, apply 001 then 002 through the migration history. The optional second migration requires PitStop's public.vehicles, public.reminder_snooze and public.vehicle_costs. Both migrations create objects only in sjt apart from enabling pgcrypto if missing. Keep sjt out of exposed schemas.
+3. Use a dedicated non-owner database login. Grant schema usage, the tables required for operation, audit insert, and EXECUTE on renew_document, snooze_document, local_renew and local_snooze. Do not grant link management to the runtime. The views and functions use caller rights. PitStop uses RLS. Provision narrowly scoped SELECT policies on linked vehicle records, costs and snoozes and only the required expiry/updated_at and snooze write permissions before enabling connected editing. Never disable RLS or use a superuser for the app.
+4. Add vehicles in Fleet with their operating rates. As a database operator, inspect sjt.link_candidates. Compare plates and owner records, then approve a single pair at a time with a parameterized INSERT into sjt.pitstop_links(vehicle,source_id). There is no automatic match. The guard rejects mismatches, archived vehicles and existing SJT document dates. Do not import the same renewal costs separately.
+5. For linked vehicles, PitStop controls document dates, snoozes and renewal costs. Renew and snooze in SJT write back through the two database functions. SJT expenses are additional operating expenses, and SJT stores its own renewal audit history. Vehicle registration, billing rates and availability remain separate. Archive and deletion in PitStop remove linked document visibility. Resolve link conflicts before dispatch.
+6. The SJT scheduler only reads local document rows. PitStop remains responsible for reminders on linked vehicles. Leave the SJT cron disabled if all records are linked. Cost records from PitStop flow into monthly contribution once. Never enable duplicate reminders.
+
+Before disconnecting a link, take a snapshot and reconcile dates. Unlinking hides shared dates and costs. It never deletes PitStop data. Back up both schemas consistently and restore them together.
