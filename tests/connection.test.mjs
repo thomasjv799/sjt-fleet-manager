@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "pg";
-import { database, runtimeUrl, DatabaseUnavailable } from "../api/store.ts";
+import { database, DatabaseUnavailable } from "../api/store.ts";
 import worker from "../api/server.ts";
 
 test("failed connection never queues a rollback or logs secrets", async t => {
@@ -13,16 +13,13 @@ test("failed connection never queues a rollback or logs secrets", async t => {
   await assert.rejects(database("postgres://localhost/test", assert.fail), DatabaseUnavailable);
   assert.equal(query.mock.callCount(), 0);
   assert.equal(end.mock.callCount(), 1);
-  assert.deepEqual(log.mock.calls[0].arguments, ["Database connection failed", "authentication", "missing credential", "failed"]);
+  assert.deepEqual(log.mock.calls[0].arguments, ["Database connection failed", "authentication", "missing credential", "initial", "failed"]);
 });
 test("unconfigured scheduled reminders do not connect", async () => {
   await worker.scheduled({}, {});
 });
-test("session endpoint preserves TLS and leaves self-hosted targets alone", () => {
-  const url = "postgresql://app:encoded%40pass@region.pooler.supabase.com:6543/postgres?sslmode=verify-full";
-  assert.equal(runtimeUrl(url), url.replace("6543","5432"));
-  const local = "postgresql://localhost:6543/test";
-  assert.equal(runtimeUrl(local),local);
+test("missing runtime configuration is treated as an outage", async () => {
+  await assert.rejects(database(undefined, assert.fail), DatabaseUnavailable);
 });
 test("connection failure returns 503 without disclosing internal errors", async t => {
   t.mock.method(Client.prototype, "connect", async () => {throw Error("private");});
