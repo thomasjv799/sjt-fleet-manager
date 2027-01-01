@@ -39,14 +39,14 @@ export async function snapshot(q: Query, actor: Actor) {
   const bills = await q(
     "select *,date::text as date from bills " +
       (admin ? "" : "where creator=$1 and driver=$1 ") +
-      "order by date desc,created desc limit 5001",
+      "order by bills.date desc,created desc limit 5001",
     ...(admin ? [] : [actor.id]),
   );
   if (bills.length > 5000) throw Error("limit");
   const jobs = await q(
     "select *,date::text as date from jobs where status<>'Completed' " +
       (admin ? "" : "and driver=$1 ") +
-      "order by date,time",
+      "order by jobs.date,time",
     ...(admin ? [] : [actor.id]),
   );
   return {
@@ -65,7 +65,7 @@ export async function snapshot(q: Query, actor: Actor) {
       : [],
     documents: admin
       ? await q(
-          "select *,expiry::text as expiry,until::text as until from documents order by expiry",
+          "select *,expiry::text as expiry,until::text as until from documents order by documents.expiry",
         )
       : [],
     history: admin
@@ -74,7 +74,7 @@ export async function snapshot(q: Query, actor: Actor) {
         )
       : [],
     expenses: admin
-      ? await q("select *,date::text as date from expenses order by date desc")
+      ? await q("select *,date::text as date from expenses order by expenses.date desc")
       : [],
   };
 }
