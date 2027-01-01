@@ -13,7 +13,7 @@ test("failed connection never queues a rollback or logs secrets", async t => {
   await assert.rejects(database("postgres://localhost/test", assert.fail), failure);
   assert.equal(query.mock.callCount(), 0);
   assert.equal(end.mock.callCount(), 1);
-  assert.deepEqual(log.mock.calls[0].arguments, ["Database connection failed", "authentication"]);
+  assert.deepEqual(log.mock.calls[0].arguments, ["Database connection failed", "authentication", "missing credential", "failed"]);
 });
 test("unconfigured scheduled reminders do not connect", async () => {
   await worker.scheduled({}, {});
