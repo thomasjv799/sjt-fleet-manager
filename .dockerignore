@@ -1,0 +1,14 @@
+node_modules
+.env*
+.dev.vars*
+.wrangler
+infra/.terraform
+*.tf*
+**/*.tfstate*
+**/*.tfvars
+.git
+.serena
+private
+docs
+dist
+dist-demo.html

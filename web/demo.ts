@@ -1,0 +1,148 @@
+import {
+  today,
+  kinds,
+  type Data,
+  type Row,
+  price,
+  operations,
+} from "../shared.ts";
+const id = () => crypto.randomUUID();
+const admin = {
+  id: id(),
+  name: "Thomas",
+  role: "admin" as const,
+  provider: "google.com",
+};
+const drivers = ["Arun", "Joseph", "Manu"].map((name, i) => ({
+  name,
+  id: id(),
+  code: "DRV0" + (i + 1),
+  active: true,
+}));
+const vehicles = ["KL04AF2342", "KL04BH0186", "KL04CD7061"].map(
+  (registration, i) => ({
+    id: id(),
+    registration,
+    model: ["Toyota Innova", "Maruti Ertiga", "Toyota Etios"][i],
+    rate: 2000,
+    batta: 35000,
+    active: true,
+  }),
+);
+const day = (i: number) =>
+  new Date(Date.parse(today()) + i * 86400000).toISOString().slice(0, 10);
+const data: Data = {
+  actor: admin,
+  vehicles,
+  drivers,
+  history: [],
+  expenses: [],
+  jobs: [
+    {
+      id: id(),
+      driver: drivers[0].id,
+      vehicle: vehicles[0].id,
+      date: today(),
+      time: "10:30",
+      status: "Assigned",
+      customer: "Sample group",
+      route: "Kochi → Airport",
+    },
+  ],
+  documents: vehicles.flatMap((v, i) =>
+    kinds.map((kind, j) => ({
+      id: id(),
+      vehicle: v.id,
+      kind,
+      expiry: day(i === j ? [-2, 2, 6][i] : 40 + 17 * j + i),
+    })),
+  ),
+  bills: Array.from({ length: 18 }, (_, i) => ({
+    id: id(),
+    date: day(-Math.floor(i / 3)),
+    driver: drivers[i % 3].id,
+    creator: drivers[i % 3].id,
+    vehicle: vehicles[i % 3].id,
+    route: ["Airport transfer", "Kochi local", "Alappuzha trip"][i % 3],
+    customer: "Sample guest " + (i + 1),
+    payment: "Cash",
+    km100: 10000 + i * 100,
+    rate: 2000,
+    fare: 200000 + i * 2000,
+    batta: 35000,
+    toll: 10000,
+    diesel: 40000,
+    gross: 245000 + i * 2000,
+    status: i < 3 ? "Pending" : "Approved",
+  })),
+};
+export function demo(path: string, b: Row = {}, role = "admin") {
+  const a =
+    role === "admin"
+      ? admin
+      : { ...drivers[0], role: "driver", provider: "password" };
+  if (path === "data")
+    return structuredClone(
+      role === "admin"
+        ? data
+        : {
+            ...data,
+            actor: a,
+            drivers: [],
+            expenses: [],
+            history: [],
+            documents: [],
+            jobs: data.jobs.filter((j) => j.driver === a.id),
+            bills: data.bills.filter((x) => x.creator === a.id),
+          },
+    );
+  const op = path.split("/")[1] as keyof typeof operations;
+  const p: Row = operations[op].parse(b),
+    row = { id: id(), ...p };
+  const find = (list: Row[]) => list.find((x) => x.id === p.id)!;
+  if (op === "bill" || op === "edit") {
+    const x = {
+      ...row,
+      ...price(p as any, vehicles.find((v) => v.id === p.vehicle)!.rate),
+    };
+    if (op === "edit") Object.assign(find(data.bills), x);
+    else
+      data.bills.unshift({
+        ...x,
+        driver: p.driver || a.id,
+        creator: a.id,
+        status: role === "admin" ? "Approved" : "Pending",
+      });
+    if (p.job) data.jobs = data.jobs.filter((j) => j.id !== p.job);
+  } else if (op === "assign") data.jobs.push({ ...row, status: "Assigned" });
+  else if (op === "start") find(data.jobs).status = "Started";
+  else if (op === "temporary")
+    drivers.push({
+      id: row.id,
+      name: p.name,
+      code: "TEMP:" + id(),
+      active: true,
+    });
+  else if (op === "driver")
+    data.drivers.push({ id: row.id, name: p.name, code: p.code, active: true });
+  else if (op === "reset")
+    throw Error("Password changes require a live database.");
+  else if (op === "vehicle") vehicles.push({ ...row, active: true } as any);
+  else if (op === "archive" || op === "toggle") {
+    const v = find(op === "toggle" ? drivers : vehicles);
+    v.active = !v.active;
+  } else if (op === "rates") Object.assign(find(vehicles), p);
+  else if (op === "expense") data.expenses.unshift(row);
+  else if (op === "renew") {
+    data.documents = [
+      row,
+      ...data.documents.filter(
+        (d) => d.vehicle !== p.vehicle || d.kind !== p.kind,
+      ),
+    ];
+    data.history.unshift(row);
+  } else if (op === "snooze") find(data.documents).until = p.until;
+  else
+    find(data.bills).status =
+      op === "approve" ? "Approved" : op === "reject" ? "Rejected" : "Void";
+}

@@ -1,0 +1,79 @@
+import { database } from "../api/store.ts";
+import app from "../api/server.ts";
+import assert from "node:assert/strict";
+const env = {
+  DATABASE_URL: process.env.TEST_DATABASE_URL,
+  ORIGIN: "https://test.invalid",
+};
+assert.match(
+  env.DATABASE_URL,
+  /^postgresql:\/\/postgres:test@127\.0\.0\.1:5432\/sjt_test$/,
+);
+const [admin, driver, other, vehicle] = await database(
+  env.DATABASE_URL,
+  async (q) => {
+    const people = await q(
+      "insert into people(name,role,code,password_hash,google_uid) values ('Admin','admin',null,null,'test'),('Driver','driver','AB',crypt('sample1234567',gen_salt('bf')),null),('Other','driver','CD',crypt('sample1234567',gen_salt('bf')),null) returning id",
+    );
+    const [car] = await q(
+      "insert into vehicles(registration,model,rate,batta) values ('TEST1','Car',2000,0) returning id",
+    );
+    return [...people, car].map((p) => p.id);
+  },
+);
+const call = async (path, body, token = "", key = crypto.randomUUID()) =>
+  app.fetch(
+    new Request(env.ORIGIN + "/api/" + path, {
+      method: body ? "POST" : "GET",
+      headers: {
+        authorization: "Bearer " + token,
+        "content-type": "application/json",
+        "Idempotency-Key": key,
+      },
+      body: body && JSON.stringify(body),
+    }),
+    env,
+  );
+const login = async (code) =>
+  (await (await call("login", { code, password: "sample1234567" })).json())
+    .token;
+const a = await login("AB"),
+  b = await login("CD");
+assert.ok(a && b);
+assert.equal((await call("data")).status, 401);
+const input = {
+  customer: "Sample",
+  route: "Local",
+  vehicle,
+  date: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(
+    new Date(),
+  ),
+  km100: 200,
+  flat: 0,
+  batta: 0,
+  toll: 0,
+  diesel: 0,
+  payment: "Cash",
+};
+const key = crypto.randomUUID();
+for (let i = 0; i < 2; i++)
+  assert.equal((await call("action/bill", input, a, key)).status, 200);
+const result = await (await call("data", null, a)).json();
+assert.equal(result.bills.length, 1);
+assert.equal(result.bills[0].gross, 4000);
+assert.equal((await (await call("data", null, b)).json()).bills.length, 0);
+assert.equal(
+  (await call("action/approve", { id: result.bills[0].id }, a)).status,
+  403,
+);
+assert.equal(
+  (await call("action/bill", { ...input, driver: other }, a)).status,
+  403,
+);
+await database(env.DATABASE_URL, async (q) => {
+  await q("update bills set creator=$1 where driver=$2", admin, driver);
+  await q("update people set active=false where id=$1", other);
+});
+assert.equal((await (await call("data", null, a)).json()).bills.length, 0);
+assert.equal((await call("data", null, b)).status, 401);
+console.log("Database API checks passed");

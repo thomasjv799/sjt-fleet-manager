@@ -1,0 +1,337 @@
+import { Client } from "pg";
+import {
+  authorize,
+  operations,
+  price,
+  today,
+  days,
+  type Actor,
+  type Row,
+} from "../shared.ts";
+export type Query = (sql: string, ...params: any[]) => Promise<Row[]>;
+export async function database<T>(
+  url: string,
+  action: (q: Query) => Promise<T>,
+) {
+  const db = new Client({
+    connectionString: url,
+    connectionTimeoutMillis: 6000,
+  });
+  try {
+    await db.connect();
+    const q: Query = async (sql, ...values) =>
+      (await db.query(sql, values)).rows;
+    await q("begin");
+    await q("set local search_path=sjt,pg_catalog,extensions,public");
+    await q("set local statement_timeout='8s'");
+    const result = await action(q);
+    await q("commit");
+    return result;
+  } catch (e) {
+    await db.query("rollback").catch(() => {});
+    throw e;
+  } finally {
+    await db.end();
+  }
+}
+export async function snapshot(q: Query, actor: Actor) {
+  const admin = actor.role === "admin";
+  const bills = await q(
+    "select *,date::text as date from bills " +
+      (admin ? "" : "where creator=$1 and driver=$1 ") +
+      "order by date desc,created desc limit 5001",
+    ...(admin ? [] : [actor.id]),
+  );
+  if (bills.length > 5000) throw Error("limit");
+  const jobs = await q(
+    "select *,date::text as date from jobs where status<>'Completed' " +
+      (admin ? "" : "and driver=$1 ") +
+      "order by date,time",
+    ...(admin ? [] : [actor.id]),
+  );
+  return {
+    actor,
+    bills,
+    jobs,
+    vehicles: await q(
+      "select * from vehicles " +
+        (admin ? "" : "where active ") +
+        "order by registration",
+    ),
+    drivers: admin
+      ? await q(
+          "select id,name,code,active from people where role='driver' order by name",
+        )
+      : [],
+    documents: admin
+      ? await q(
+          "select *,expiry::text as expiry,until::text as until from documents order by expiry",
+        )
+      : [],
+    history: admin
+      ? await q(
+          "select *,expiry::text as expiry from renewals order by recorded desc limit 500",
+        )
+      : [],
+    expenses: admin
+      ? await q("select *,date::text as date from expenses order by date desc")
+      : [],
+  };
+}
+export async function change(
+  q: Query,
+  a: Actor,
+  op: string,
+  input: unknown,
+  key: string,
+) {
+  authorize(a, op);
+  const p: Row = operations[op as keyof typeof operations].parse(input);
+  if (
+    !(
+      await q(
+        "insert into requests values($1,$2) on conflict do nothing returning request",
+        a.id,
+        key,
+      )
+    ).length
+  )
+    return;
+  let rows: Row[] = [];
+  switch (op) {
+    case "temporary":
+      rows = await q(
+        "insert into people(name,code,role) values($1,'TEMP:'||gen_random_uuid()::text,'driver') returning id",
+        p.name,
+      );
+      break;
+    case "driver":
+      rows = await q(
+        "insert into people(name,code,role,password_hash) values($1,$2,'driver',crypt($3,gen_salt('bf',12))) returning id",
+        p.name,
+        p.code,
+        p.password,
+      );
+      break;
+    case "reset":
+    case "toggle":
+      rows =
+        op === "reset"
+          ? await q(
+              "update people set password_hash=crypt($2,gen_salt('bf',12)) where id=$1 and role='driver' and code not like 'TEMP:%' returning id",
+              p.id,
+              p.password,
+            )
+          : await q(
+              "update people set active=not active where id=$1 and role='driver' returning id",
+              p.id,
+            );
+      await q("delete from sessions where person=$1", p.id);
+      break;
+    case "vehicle":
+      rows = await q(
+        "insert into vehicles(registration,model,rate,batta) values($1,$2,$3,$4) returning id",
+        p.registration,
+        p.model,
+        p.rate,
+        p.batta,
+      );
+      break;
+    case "rates":
+      rows = await q(
+        "update vehicles set rate=$2,batta=$3 where id=$1 returning id",
+        p.id,
+        p.rate,
+        p.batta,
+      );
+      break;
+    case "archive":
+      rows = await q(
+        "update vehicles set active=not active where id=$1 and not exists(select 1 from jobs where vehicle=$1 and status<>'Completed') returning id",
+        p.id,
+      );
+      break;
+    case "assign":
+    case "bill":
+    case "edit": {
+      const driver = a.role === "driver" ? a.id : p.driver;
+      if (!driver || (driver !== p.driver && p.driver))
+        throw Error("forbidden");
+      const [v] = await q(
+        "select rate from vehicles where id=$1 and active for share",
+        p.vehicle,
+      );
+      if (
+        !v ||
+        !(
+          await q(
+            "select id from people where id=$1 and active and role='driver' for share",
+            driver,
+          )
+        ).length
+      )
+        throw Error("invalid");
+      if (op === "assign") {
+        rows = await q(
+          "insert into jobs(driver,vehicle,date,time,customer,route) values($1,$2,$3,$4,$5,$6) returning id",
+          driver,
+          p.vehicle,
+          p.date,
+          p.time,
+          p.customer,
+          p.route,
+        );
+        break;
+      }
+      if (a.role === "driver" && p.date !== today()) throw Error("date");
+      if (
+        p.job &&
+        op === "bill" &&
+        !(
+          await q(
+            "update jobs set status='Completed' where id=$1 and driver=$2 and vehicle=$3 and status in ('Assigned','Started') returning id",
+            p.job,
+            driver,
+            p.vehicle,
+          )
+        ).length
+      )
+        throw Error("job");
+      let rate = v.rate;
+      if (op === "edit") {
+        const [old] = await q(
+          "select vehicle,driver,rate,job from bills where id=$1 and status in ('Approved','Pending') for update",
+          p.id,
+        );
+        if (
+          !old ||
+          (old.job && (old.vehicle !== p.vehicle || old.driver !== driver))
+        )
+          throw Error("invalid");
+        if (old.vehicle === p.vehicle && old.rate) rate = old.rate;
+      }
+      const cost = price(p as any, rate);
+      const fields = [
+        driver,
+        p.vehicle,
+        p.date,
+        p.customer,
+        p.route,
+        p.km100,
+        cost.rate,
+        cost.fare,
+        p.batta,
+        p.toll,
+        p.diesel,
+        cost.gross,
+        p.payment,
+      ];
+      rows =
+        op === "edit"
+          ? await q(
+              "update bills set (driver,vehicle,date,customer,route,km100,rate,fare,batta,toll,diesel,gross,payment)=($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) where id=$14 returning id",
+              ...fields,
+              p.id,
+            )
+          : await q(
+              "insert into bills(driver,vehicle,date,customer,route,km100,rate,fare,batta,toll,diesel,gross,payment,job,creator,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning id",
+              ...fields,
+              p.job ?? null,
+              a.id,
+              a.role === "driver" ? "Pending" : "Approved",
+            );
+      break;
+    }
+    case "start":
+      rows = await q(
+        "update jobs set status='Started' where id=$1 and driver=$2 and status='Assigned' returning id",
+        p.id,
+        a.id,
+      );
+      break;
+    case "approve":
+    case "reject":
+    case "void":
+      rows = await q(
+        "update bills set status=$2 where id=$1 and (status='Pending' or ($2='Void' and status='Approved')) returning id",
+        p.id,
+        op === "approve" ? "Approved" : op === "reject" ? "Rejected" : "Void",
+      );
+      break;
+    case "renew":
+      rows = await q(
+        "insert into documents(vehicle,kind,expiry) values($1,$2,$3) on conflict(vehicle,kind) do update set expiry=excluded.expiry,until=null returning id",
+        p.vehicle,
+        p.kind,
+        p.expiry,
+      );
+      await q(
+        "insert into renewals(vehicle,kind,expiry) values($1,$2,$3)",
+        p.vehicle,
+        p.kind,
+        p.expiry,
+      );
+      break;
+    case "snooze":
+      if (days(p.until) < 1 || days(p.until) > 30) throw Error("date");
+      rows = await q(
+        "update documents set until=$2 where id=$1 returning id",
+        p.id,
+        p.until,
+      );
+      break;
+    case "expense":
+      rows = await q(
+        "insert into expenses(vehicle,date,description,amount) values($1,$2,$3,$4) returning id",
+        p.vehicle,
+        p.date,
+        p.description,
+        p.amount,
+      );
+  }
+  if (!rows.length) throw Error("conflict");
+  await q(
+    "insert into audit(actor,action,target) values($1,$2,$3)",
+    a.id,
+    op,
+    rows[0].id,
+  );
+}
+export async function reminders(q: Query, webhook: string) {
+  if (!webhook?.startsWith("https://")) throw Error("webhook");
+  const due = await q(
+    "select d.id,d.kind,d.expiry::text as expiry,v.registration from documents d join vehicles v on v.id=d.vehicle where v.active and (d.until is null or d.until<=$1::date) and ($1::date-d.expiry) in (-7,-3,-1,0,1,3,7,15,30)",
+    today(),
+  );
+  const lines = [];
+  for (const d of due)
+    if (
+      (
+        await q(
+          "insert into reminders(document,expiry,offset_days) values($1,$2,$3) on conflict do nothing returning document",
+          d.id,
+          d.expiry,
+          -days(d.expiry),
+        )
+      ).length
+    )
+      lines.push(d.registration + " · " + d.kind + " · " + d.expiry);
+  if (
+    lines.length &&
+    !(
+      await fetch(webhook, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          content: lines.join("\n"),
+          allowed_mentions: { parse: [] },
+        }),
+        signal: AbortSignal.timeout(5000),
+      })
+    ).ok
+  )
+    throw Error("delivery");
+  await q("delete from sessions where expires<now()");
+  await q("delete from attempts where expires<now()");
+  await q("delete from oauth where expires<now()");
+}
