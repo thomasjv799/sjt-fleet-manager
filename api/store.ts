@@ -45,20 +45,13 @@ export async function database<T>(
       // Never log PostgreSQL messages, URLs or authentication material.
       const code = (e as { code?: string })?.code ?? "";
       const reason = e instanceof Error ? e.message : "";
-      const target = new URL(url);
-      const pooler = target.hostname.endsWith(".pooler.supabase.com");
-      const hint = !target.password || target.password === "REPLACE_PASSWORD" ? "missing credential" :
-        !pooler ? "non-pooler" : !target.username.includes(".") ? "missing project" :
-        target.port !== "6543" ? "session port" :
-        target.searchParams.get("sslmode") !== "verify-full" ? "check TLS mode" : "transaction pooler";
-      const markers = reason.toLowerCase().match(/\b(closed|terminated|reset|unexpectedly|connection|socket|proxy|disallowed|unsupported|address|invalid|failed|connect|unreachable|network|internal|cpu|limit|exceeded|not|supported|blocked|refused|constructor|function|undefined|promise|read|write|starttls|dns|tcp|port|resolve|error|server|host|supavisor)\b/g);
       console.error("Database connection failed",
         /^[A-Z0-9_]{5,36}$/.test(code) ? code :
         /password|SASL|authentication/i.test(reason) ? "authentication" :
         /tenant|user not found/i.test(reason) ? "pooler role" :
         /SSL|TLS|certificate/i.test(reason) ? "TLS" :
         /timeout/i.test(reason) ? "timeout" : "connection",
-        hint, phase, markers?.slice(0,10).join(" ") ?? "unknown");
+        phase);
       throw new DatabaseUnavailable("Database unavailable", { cause: e });
     }
     throw e;

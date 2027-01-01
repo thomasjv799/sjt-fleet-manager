@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "pg";
 import { database, DatabaseUnavailable } from "../api/store.ts";
-import worker from "../api/server.ts";
+import worker, { databaseUrl } from "../api/server.ts";
 
 test("failed connection never queues a rollback or logs secrets", async t => {
   const failure = new Error("password authentication failed: private");
@@ -13,7 +13,7 @@ test("failed connection never queues a rollback or logs secrets", async t => {
   await assert.rejects(database("postgres://localhost/test", assert.fail), DatabaseUnavailable);
   assert.equal(query.mock.callCount(), 0);
   assert.equal(end.mock.callCount(), 1);
-  assert.deepEqual(log.mock.calls[0].arguments, ["Database connection failed", "authentication", "missing credential", "initial", "failed"]);
+  assert.deepEqual(log.mock.calls[0].arguments, ["Database connection failed", "authentication", "initial"]);
 });
 test("unconfigured scheduled reminders do not connect", async () => {
   await worker.scheduled({}, {});
@@ -28,4 +28,12 @@ test("connection failure returns 503 without disclosing internal errors", async 
   const response = await worker.fetch(new Request("https://example.org/api/data"), {DATABASE_URL:"postgres://localhost/test"});
   assert.equal(response.status,503);
   assert.doesNotMatch(await response.text(), /private|check the record/i);
+});
+test("Worker prefers request-scoped Hyperdrive while Node uses DATABASE_URL", () => {
+  const env = {DATABASE_URL:"postgresql://localhost/test"};
+  assert.equal(databaseUrl(env), env.DATABASE_URL);
+  const binding = { connectionString: "postgresql://local-proxy/test" };
+  assert.equal(databaseUrl({...env,HYPERDRIVE:binding}), binding.connectionString);
+  binding.connectionString = "";
+  assert.throws(() => databaseUrl({...env,HYPERDRIVE:binding}), DatabaseUnavailable);
 });

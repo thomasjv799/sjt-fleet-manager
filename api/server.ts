@@ -4,7 +4,8 @@ import { z } from "zod";
 import { DatabaseUnavailable, database, snapshot, change, reminders, type Query } from "./store.ts";
 import { totals, type Actor } from "../shared.ts";
 type Env = {
-  DATABASE_URL: string;
+  DATABASE_URL?: string;
+  HYPERDRIVE?: { connectionString: string };
   FIREBASE_KEY: string;
   GOOGLE_CLIENT_ID: string;
   ORIGIN: string;
@@ -12,6 +13,12 @@ type Env = {
   MCP_REDIRECT: string;
   REMINDER_WEBHOOK: string;
 };
+export function databaseUrl(env: Pick<Env, "HYPERDRIVE" | "DATABASE_URL">) {
+  // Hyperdrive credentials are request-scoped. Never persist or log them.
+  const url = env.HYPERDRIVE ? env.HYPERDRIVE.connectionString : env.DATABASE_URL;
+  if (!url) throw new DatabaseUnavailable();
+  return url;
+}
 const app = new Hono<{ Bindings: Env }>();
 const random = () =>
   crypto.randomUUID().replaceAll("-", "") +
@@ -195,7 +202,7 @@ app.post("/api/login", async (c) => {
       code: z.string().regex(/^[A-Z0-9_-]{2,40}$/),
       password: z.string().min(1).max(64),
     }).parse(b);
-  const token = await database(c.env.DATABASE_URL, async (q) => {
+  const token = await database(databaseUrl(c.env), async (q) => {
     if (!uid) {
       const [rate] = await q(
         "insert into attempts as r values($1,1,now()+interval '15 minutes') on conflict(bucket) do update set count=case when r.expires<now() then 1 else r.count+1 end,expires=case when r.expires<now() then excluded.expires else r.expires end returning count",
@@ -236,7 +243,7 @@ app.post("/api/login", async (c) => {
 const bearer = (h?: string) => (h?.startsWith("Bearer ") ? h.slice(7) : "");
 app.get("/api/data", async (c) =>
   c.json(
-    await database(c.env.DATABASE_URL, async (q) =>
+    await database(databaseUrl(c.env), async (q) =>
       snapshot(q, await actor(q, bearer(c.req.header("Authorization")))),
     ),
   ),
@@ -244,7 +251,7 @@ app.get("/api/data", async (c) =>
 app.post("/api/action/:op", async (c) => {
   const token = bearer(c.req.header("Authorization")),
     op = c.req.param("op");
-  return database(c.env.DATABASE_URL, async (q) => {
+  return database(databaseUrl(c.env), async (q) => {
     const a = await actor(q, token);
     if (op === "logout")
       await q("delete from sessions where token=$1", await hash(token));
@@ -295,7 +302,7 @@ app.post("/api/consent", async (c) => {
     (b.resource && b.resource !== c.env.ORIGIN + "/mcp")
   )
     throw Error("forbidden");
-  return database(c.env.DATABASE_URL, async (q) => {
+  return database(databaseUrl(c.env), async (q) => {
     const user = await actor(q, bearer(c.req.header("Authorization")));
     if (user.role !== "admin" || user.provider !== "google.com")
       throw Error("forbidden");
@@ -322,7 +329,7 @@ app.post("/token", async (c) => {
     (b.has("resource") && b.get("resource") !== c.env.ORIGIN + "/mcp")
   )
     throw Error("auth");
-  return database(c.env.DATABASE_URL, async (q) => {
+  return database(databaseUrl(c.env), async (q) => {
     const [grant] = await q(
       "delete from oauth where code=$1 and challenge=$2 and client=$3 and redirect=$4 and expires>now() returning person",
       await hash(b.get("code") || ""),
@@ -341,7 +348,7 @@ app.post("/token", async (c) => {
 });
 app.get("/mcp", (c) => c.body(null, 405));
 app.post("/mcp", async (c) =>
-  database(c.env.DATABASE_URL, async (q) => {
+  database(databaseUrl(c.env), async (q) => {
     const a = await actor(q, bearer(c.req.header("Authorization")), true);
     const msg = await c.req.json();
     if (msg.id === undefined) return c.body(null, 202);
@@ -352,6 +359,6 @@ export default {
   fetch: app.fetch,
   scheduled: async (_: unknown, env: Env) => {
     if (!env.REMINDER_WEBHOOK) return;
-    return database(env.DATABASE_URL, (q) => reminders(q, env.REMINDER_WEBHOOK));
+    return database(databaseUrl(env), (q) => reminders(q, env.REMINDER_WEBHOOK));
   },
 };
