@@ -25,7 +25,7 @@ jobs:
       - run: npm run build && npm test
       - run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/001.sql && node tests/postgres.mjs
       - run: npx playwright-core install --with-deps chromium webkit
-      - run: node tests/browser.mjs
+      - run: node tests/browser.mjs && node tests/compare-browser.mjs
       - run: npm audit --omit=dev --audit-level=high
       - uses: hashicorp/setup-terraform@v3
       - run: terraform -chdir=infra init -backend=false && terraform -chdir=infra validate
