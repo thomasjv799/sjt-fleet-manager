@@ -24,8 +24,8 @@ export async function demo(review=false) {
         fs.readFileSync("public/road.svg").toString("base64"),
     );
   return (
-    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SJT • Preview</title><style>body{margin:0}' +
-    css +
+    '<!doctype html><html data-look="glass"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SJT • Preview</title><style>body{margin:0}' +
+    css + fs.readFileSync("web/glass.css","utf8") +
     '</style><div id="root"></div><script>' +
     code.replaceAll("</script", "<\\/script") +
     "</script>"

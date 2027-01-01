@@ -1,0 +1,28 @@
+.since{display:block;font:700 10px Arial;letter-spacing:2.2px;margin-top:9px;color:var(--blue)}
+.shell{transition:background-color .28s}
+.top .hero{position:relative;isolation:isolate;min-height:230px;justify-content:center}
+.top .hero footer{margin-top:auto}
+.top .hero h1{letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.top .hero>span{margin-top:7px;font-weight:600}
+.top section p{border-bottom:1px solid var(--line);padding-bottom:12px}
+[data-look=glass] .shell:not(.dark){--page:#eef4ff;--card:#ffffffc7;--line:#a3bbde55;--soft:#deeaff;background:radial-gradient(ellipse at 75% 10%,#d4c8ff,transparent 36%),radial-gradient(ellipse at 8% 20%,#aaedff,transparent 40%),#edf3ff;background-attachment:fixed;color:#10254b}
+[data-look=glass] :is(aside,section,nav,.hero){backdrop-filter:blur(25px) saturate(1.28);border:1px solid #ffffff8a;box-shadow:inset 0 1px #ffffff96,0 15px 38px #365caa12;border-radius:28px}
+[data-look=glass] nav{padding:6px}
+[data-look=glass] .hero{background:radial-gradient(ellipse 56% 120% at 94% 110%,#85ecff,transparent 73%),radial-gradient(ellipse 45% 100% at 92% 15%,#d7c7ff,#8364ec 60%,transparent 62%),linear-gradient(120deg,#153bb0,#398be4)}
+[data-look=glass] .hero:before{content:'';position:absolute;z-index:-1;width:52%;aspect-ratio:1;right:-8%;top:14%;border-radius:40% 60% 70% 40%;transform:rotate(34deg);box-shadow:inset 2px 3px 4px #fff9,inset -14px -14px 45px #51cbf2;backdrop-filter:blur(16px)}
+[data-look=glass] footer{background:#132e693d}
+
+[data-look=glass] .hero{position:relative;isolation:isolate}
+[data-look=glass] .hero:before{pointer-events:none}
+[data-look=glass] .login{background:linear-gradient(145deg,#dff5ff,#e5eaff 45%,#eee4ff)}
+[data-look=glass] .login .brand .since{color:white}
+[data-look=glass] .dark{--card:#1d2435f5;--page:#0f1421;--line:#445061}
+[data-look=glass] .dark :is(aside,section,nav){border-color:#ffffff22}
+@media(max-width:760px){
+.since{display:none}
+.top .hero h1{font-size:30px}
+.top .hero{min-height:202px}
+[data-look=glass] aside{backdrop-filter:none;box-shadow:none;border:0}
+}
+@media(prefers-reduced-motion:reduce){.shell{transition:none}}
+@media print{[data-look=glass] section{box-shadow:none;backdrop-filter:none}}

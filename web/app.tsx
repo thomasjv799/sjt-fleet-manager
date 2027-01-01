@@ -24,6 +24,7 @@ import {
   type Row,
 } from "../shared.ts";
 import "./style.css";
+import "./glass.css";
 const mock = import.meta.env.MODE === "demo";
 let token = "",
   demoRole = "admin";
@@ -67,7 +68,7 @@ const brand = (
   <div className="brand">
     <Car />
     <div>
-      St Joseph’s<small>Tours & Travels</small>{review&&<span className="since">SINCE 1999</span>}
+      St Joseph’s<small>Tours & Travels</small><span className="since">SINCE 1999</span>
     </div>
   </div>
 );
@@ -674,7 +675,7 @@ function App() {
               {mock ? "SAMPLE DATA" : actor.name + " · " + actor.role} ·{" "}
               {today()}
             </small>
-            <h1>{review && tab===0?'Welcome back, Thomas':!admin && tab === 3 ? "My bills" : tabs[tab]}</h1>
+            <h1>{admin && tab===0?'Welcome back, '+actor.name:!admin && tab === 3 ? "My bills" : tabs[tab]}</h1>
           </div>
           <div className="actions">
             {admin && tab === 0 && (
