@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.serena/
+.env*
+.dev.vars*
+.wrangler/
+.terraform/
+*.tfstate*
+*.tfvars
+*.log
+*.pem
+*.dump
+*.local
+.DS_Store
+private/
+test-results/
+dist-demo.html
