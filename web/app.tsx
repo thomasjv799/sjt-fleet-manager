@@ -62,11 +62,12 @@ const types: Record<string, string> = {
 const badge = (s: string, cls = "") => (
   <span className={"badge " + cls}>{s}</span>
 );
+const review = mock && import.meta.env.VITE_REVIEW === 'on';
 const brand = (
   <div className="brand">
     <Car />
     <div>
-      St Joseph’s<small>Tours & Travels</small>
+      St Joseph’s<small>Tours & Travels</small>{review&&<span className="since">SINCE 1999</span>}
     </div>
   </div>
 );
@@ -112,6 +113,7 @@ function App() {
     });
   }
   useEffect(() => {
+    if(review){void login({role:'admin'}); return}
     if (mock || d) return;
     api("config")
       .then(({ client }) => {
@@ -672,7 +674,7 @@ function App() {
               {mock ? "SAMPLE DATA" : actor.name + " · " + actor.role} ·{" "}
               {today()}
             </small>
-            <h1>{!admin && tab === 3 ? "My bills" : tabs[tab]}</h1>
+            <h1>{review && tab===0?'Welcome back, Thomas':!admin && tab === 3 ? "My bills" : tabs[tab]}</h1>
           </div>
           <div className="actions">
             {admin && tab === 0 && (

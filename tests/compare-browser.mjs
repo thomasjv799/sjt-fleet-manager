@@ -7,6 +7,7 @@ for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 920 } });
+    page.on("pageerror",e=>console.log(e.message))
     await page.route("https://sample.test/", route =>
       route.fulfill({body:html,contentType:"text/html"}));
     await page.goto("https://sample.test/");

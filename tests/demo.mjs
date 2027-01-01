@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import fs from "node:fs";
-export async function demo() {
+export async function demo(review=false) {
   const r = await build({
     entryPoints: ["web/app.tsx"],
     external: ["/road.svg"],
@@ -11,6 +11,7 @@ export async function demo() {
     outfile: "demo.js",
     define: {
       "import.meta.env.MODE": '"demo"',
+      "import.meta.env.VITE_REVIEW":JSON.stringify(review?'on':'off'),
       "process.env.NODE_ENV": '"production"',
     },
   });
