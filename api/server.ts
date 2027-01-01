@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { database, snapshot, change, reminders, type Query } from "./store.ts";
+import { DatabaseUnavailable, database, snapshot, change, reminders, type Query } from "./store.ts";
 import { totals, type Actor } from "../shared.ts";
 type Env = {
   DATABASE_URL: string;
@@ -130,6 +130,8 @@ app.use("*", async (c, next) => {
   await next();
 });
 app.onError((err, c) => {
+  if (err instanceof DatabaseUnavailable)
+    return c.json({ error: "The fleet database is temporarily unavailable. Please try again later." }, 503);
   if (err.message === "auth") {
     if (c.req.path === "/mcp")
       c.header(

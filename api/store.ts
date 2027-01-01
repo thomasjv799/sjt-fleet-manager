@@ -9,10 +9,24 @@ import {
   type Row,
 } from "../shared.ts";
 export type Query = (sql: string, ...params: any[]) => Promise<Row[]>;
+export class DatabaseUnavailable extends Error {}
+
+export function runtimeUrl(url: string) {
+  const target = new URL(url);
+  // A Worker uses one short-lived client per request. Preserve the TLS
+  // hostname and credentials when selecting Supabase's session endpoint.
+  if (target.hostname.endsWith(".pooler.supabase.com") && target.port === "6543"
+      && target.searchParams.get("sslmode") === "verify-full") {
+    target.port = "5432";
+    return target.href;
+  }
+  return url;
+}
 export async function database<T>(
   url: string,
   action: (q: Query) => Promise<T>,
 ) {
+  url = runtimeUrl(url);
   const db = new Client({
     connectionString: url,
     connectionTimeoutMillis: 6000,
@@ -49,6 +63,7 @@ export async function database<T>(
         /SSL|TLS|certificate/i.test(reason) ? "TLS" :
         /timeout/i.test(reason) ? "timeout" : "connection",
         hint, markers?.slice(0,10).join(" ") ?? "unknown");
+      throw new DatabaseUnavailable("Database unavailable", { cause: e });
     }
     throw e;
   } finally {
