@@ -348,6 +348,8 @@ app.post("/mcp", async (c) =>
 );
 export default {
   fetch: app.fetch,
-  scheduled: async (_: unknown, env: Env) =>
-    database(env.DATABASE_URL, (q) => reminders(q, env.REMINDER_WEBHOOK)),
+  scheduled: async (_: unknown, env: Env) => {
+    if (!env.REMINDER_WEBHOOK) return;
+    return database(env.DATABASE_URL, (q) => reminders(q, env.REMINDER_WEBHOOK));
+  },
 };

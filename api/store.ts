@@ -17,21 +17,34 @@ export async function database<T>(
     connectionString: url,
     connectionTimeoutMillis: 6000,
   });
+  let started = false;
   try {
     await db.connect();
     const q: Query = async (sql, ...values) =>
       (await db.query(sql, values)).rows;
     await q("begin");
+    started = true;
     await q("set local search_path=sjt,pg_catalog,extensions,public");
     await q("set local statement_timeout='8s'");
     const result = await action(q);
     await q("commit");
     return result;
   } catch (e) {
-    await db.query("rollback").catch(() => {});
+    if (started) await db.query("rollback").catch(() => {});
+    else {
+      // Never log PostgreSQL messages, URLs or authentication material.
+      const code = (e as { code?: string })?.code ?? "";
+      const reason = e instanceof Error ? e.message : "";
+      console.error("Database connection failed",
+        /^[A-Z0-9_]{5,36}$/.test(code) ? code :
+        /password|SASL|authentication/i.test(reason) ? "authentication" :
+        /tenant|user not found/i.test(reason) ? "pooler role" :
+        /SSL|TLS|certificate/i.test(reason) ? "TLS" :
+        /timeout/i.test(reason) ? "timeout" : "connection");
+    }
     throw e;
   } finally {
-    await db.end();
+    await db.end().catch(() => {});
   }
 }
 export async function snapshot(q: Query, actor: Actor) {
