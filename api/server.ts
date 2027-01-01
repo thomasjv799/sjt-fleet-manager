@@ -157,7 +157,7 @@ app.onError((err, c) => {
 app.get("/api/config", (c) => c.json({ client: c.env.GOOGLE_CLIENT_ID }));
 app.post("/api/login", async (c) => {
   const b = await c.req.json();
-  let uid = "";
+  let uid = "", verifiedEmail = "";
   if (b.credential) {
     const res = await fetch(
       "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=" +
@@ -172,7 +172,7 @@ app.post("/api/login", async (c) => {
             providerId: "google.com",
           }).toString(),
           returnSecureToken: true,
-          autoCreate: false,
+          autoCreate: true,
         }),
       },
     );
@@ -180,13 +180,14 @@ app.post("/api/login", async (c) => {
     if (
       !res.ok ||
       u.providerId !== "google.com" ||
-      !u.emailVerified ||
+      u.emailVerified !== true || typeof u.email !== "string" ||
       !u.localId ||
       !u.idToken ||
       u.needConfirmation
     )
       throw Error("auth");
     uid = u.localId;
+    verifiedEmail = u.email.trim().toLowerCase();
   } else
     z.strictObject({
       code: z.string().regex(/^[A-Z0-9_-]{2,40}$/),
@@ -200,7 +201,7 @@ app.post("/api/login", async (c) => {
       );
       if (rate.count > 8) return null;
     }
-    const [p] = uid
+    let [p] = uid
       ? await q(
           "select id from people where active and google_uid=$1 and role='admin' for share",
           uid,
@@ -210,6 +211,19 @@ app.post("/api/login", async (c) => {
           b.code,
           b.password,
         );
+    if (!p && uid) {
+      [p] = await q(
+        `with approved as (
+           delete from admin_invitations where email=$1 and origin=$2 and expires_at>now()
+             and not exists (select 1 from people where google_uid=$3)
+           returning name
+         )
+         insert into people(name,role,google_uid)
+           select name,'admin',$3 from approved returning id`,
+        verifiedEmail, c.env.ORIGIN, uid,
+      );
+      if(p) await q("insert into audit(actor,action) values($1,'accept-invitation')",p.id)
+    }
     if (!p) return null;
     if (!uid) await q("delete from attempts where bucket=$1", b.code);
     return session(q, p.id, uid ? "google.com" : "password");

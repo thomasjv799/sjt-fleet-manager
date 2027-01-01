@@ -2,12 +2,7 @@
 
 Use isolated PostgreSQL 17 for rehearsal. Production uses PitStop’s existing Supabase database, with a dedicated sjt schema and restricted service role. Follow [Shared Supabase](shared.md) after staging and explicit approval. Apply db/001.sql once as a schema owner with pgcrypto available. Use a dedicated application login without superuser or schema creation rights. Grant it USAGE on sjt and the pgcrypto schema, sequence usage, read/write rights on fleet tables and insert-only audit rights. Deny untrusted schema creation. Force verified TLS for external PostgreSQL. Supply the Supabase pooler URL with the proper database user. Test connection and CPU budgets on Cloudflare before choosing a plan.
 
-Enable Google in Firebase Authentication. Register your HTTPS origin with the Google web client and Firebase. Provision a real Google-linked Firebase user first. The backend disables automatic Firebase account creation. Verify the UID in the Firebase console, then insert the first admin using a privileged SQL connection.
-
-```sql
-INSERT INTO sjt.people(name,role,google_uid)
-VALUES ('Fleet administrator','admin','REPLACE_WITH_VERIFIED_FIREBASE_UID');
-```
+Enable Google in Firebase Authentication. Register your HTTPS origin with the Google web client and Firebase. Apply db/003-invites.sql once. A verified Google user can enter Firebase Authentication, but the application only grants access for an existing active admin UID or a matching single-use invitation. As an operator, insert an approved lowercase Google address, display name and exact origin into sjt.admin_invitations. The runtime needs SELECT and DELETE on that table, never INSERT. Invitations expire after seven days. First sign-in consumes the invitation and binds the verified UID. Use only private provisioning channels.
 
 | Environment variable | Value |
 | --- | --- |

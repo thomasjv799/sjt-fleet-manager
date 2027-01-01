@@ -8,6 +8,7 @@ services:
     volumes:
       - fleet:/var/lib/postgresql/data
       - ./db/001.sql:/docker-entrypoint-initdb.d/001.sql:ro
+      - ./db/003-invites.sql:/docker-entrypoint-initdb.d/003.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "fleet"]
       interval: 5s
