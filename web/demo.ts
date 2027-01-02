@@ -37,6 +37,7 @@ const data: Data = {
   vehicles,
   drivers,
   history: [],
+  audit: [],
   expenses: [],
   jobs: [
     {
@@ -93,6 +94,7 @@ export function demo(path: string, b: Row = {}, role = "admin") {
             drivers: [],
             expenses: [],
             history: [],
+            audit: [],
             documents: [],
             jobs: data.jobs.filter((j) => j.driver === a.id),
             bills: data.bills.filter((x) => x.creator === a.id),
@@ -113,7 +115,11 @@ export function demo(path: string, b: Row = {}, role = "admin") {
       ...row,
       ...price(p as any, vehicles.find((v) => v.id === p.vehicle)!.rate),
     };
-    if (op === "edit") Object.assign(find(data.bills), x);
+    if (op === "edit") {
+      const old=find(data.bills), before={...old};
+      Object.assign(old, x, {id:before.id,driver: p.driver || before.driver,status:role === "driver" ? "Pending" : before.status});
+      data.audit!.unshift({id:id(),actor:a.name,action:op,at:new Date().toISOString(),target:JSON.stringify({id:old.id,before,after:old})});
+    }
     else
       data.bills.unshift({
         ...x,
@@ -133,6 +139,15 @@ export function demo(path: string, b: Row = {}, role = "admin") {
     });
   else if (op === "driver")
     data.drivers.push({ id: row.id, name: p.name, code: p.code, active: true });
+  else if (op === "deleteDriver") {
+    const x=find(drivers); if(data.jobs.some(j=>j.driver===p.id)) throw Error("Reassign open trips first.");
+    const before={...x}; x.active=false; x.code="DELETED:"+x.id;
+    data.audit!.unshift({id:id(),actor:a.name,action:op,at:new Date().toISOString(),target:JSON.stringify({id:x.id,before,after:x})});
+  }
+  else if (op === "deleteBill") {
+    const x=find(data.bills); data.bills=data.bills.filter(b=>b.id!==p.id);
+    data.audit!.unshift({id:id(),actor:a.name,action:op,at:new Date().toISOString(),target:JSON.stringify({id:x.id,before:x,after:null})});
+  }
   else if (op === "deleteTemporary") {
     const x = find(drivers);
     if (!x || !/^TEMP[:-]/.test(x.code) || data.jobs.some(j => j.driver === p.id) || data.bills.some(b => b.driver === p.id || b.creator === p.id)) throw Error("Cannot delete a driver with trip history.");
