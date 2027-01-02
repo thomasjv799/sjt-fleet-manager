@@ -322,10 +322,10 @@ app.post("/api/action/:op", async (c) => {
         await c.req.json(),
         z.uuid().parse(c.req.header("Idempotency-Key")),
       );
-    return c.json({ ok: true });
+    return true;
   });
   if (op === "logout") deleteCookie(c, sessionCookie, cookieOptions);
-  return response;
+  return c.json({ ok: response });
 });
 app.get("/.well-known/oauth-protected-resource", (c) =>
   c.json({
