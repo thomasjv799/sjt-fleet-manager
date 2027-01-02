@@ -990,29 +990,26 @@ function App() {
               <button onClick={() => nav(5)}>PitStop</button>
             </div>
             <section>
-              <h2>Vehicles</h2>
-              {vehicles.map((x) => (
-                <div className="row" key={x.id}>
-                  <button
-                    className="linkCar"
-                    disabled={!x.active}
-                    onClick={() => detail(x.id)}
-                  >
-                    {x.model} · {x.registration}
-                  </button>
-                  <span>
-                    {x.rate == null ? "Rate not set" : money(x.rate) + "/km"}
-                  </span>
-                  {badge(
-                    x.active ? "Active" : "Archived",
-                    x.active ? "green" : "",
-                  )}
-                  <div className="actions">
-                    <button onClick={() => open("rates", x)}>Rates</button>
-                    {action("archive", x, x.active ? "Archive" : "Restore")}
-                  </div>
-                </div>
-              ))}
+              <h2>Vehicles <small>{vehicles.length}</small></h2>
+              <div className="fleetTableScroll" role="region" aria-label="Fleet vehicle list" tabIndex={0}>
+                <table className="fleetTable">
+                  <thead>
+                    <tr><th scope="col">Vehicle name</th><th scope="col">Registration number</th><th scope="col">Rate / km</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+                  </thead>
+                  <tbody>
+                    {vehicles.map((x) => (
+                      <tr key={x.id}>
+                        <td><button className="linkCar" disabled={!x.active} onClick={() => detail(x.id)}>{x.model}</button></td>
+                        <td className="fleetRegistration">{x.registration}</td>
+                        <td className="fleetRate">{x.rate == null ? <span className="fleetMuted">Not set</span> : money(x.rate)}</td>
+                        <td>{badge(x.active ? "Active" : "Archived", x.active ? "green" : "")}</td>
+                        <td><div className="actions"><button onClick={() => open("rates", x)}>Edit rate</button>{action("archive", x, x.active ? "Archive" : "Restore")}</div></td>
+                      </tr>
+                    ))}
+                    {!vehicles.length && <tr><td colSpan={5}>No vehicles yet. Select Add vehicle to get started.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
             </section>
             {assignments}
           </>
