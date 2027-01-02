@@ -112,6 +112,7 @@ export async function snapshot(q: Query, actor: Actor) {
           "select *,expiry::text as expiry,until::text as until from fleet_documents order by fleet_documents.expiry",
         )
       : [],
+    audit: admin ? await q("select a.id,a.action,a.target,a.at::text as at,p.name as actor from audit a join people p on p.id=a.actor order by a.at desc,a.id desc limit 500") : [],
     history: admin
       ? await q(
           "select *,expiry::text as expiry from renewals order by recorded desc limit 500",
@@ -144,6 +145,7 @@ export async function change(
   )
     return;
   let rows: Row[] = [];
+  let auditTarget: string | undefined;
   switch (op) {
     case "email":
       rows = await q(
@@ -197,8 +199,8 @@ export async function change(
     }
     case "temporary":
       rows = await q(
-        "insert into people(name,code,role) values($1,'TEMP:'||gen_random_uuid()::text,'driver') returning id",
-        p.name,
+        "insert into people(name,code,role,password_hash) values($1,$2,'driver',crypt($3,gen_salt('bf',12))) returning id",
+        p.name, p.code, p.password,
       );
       break;
     case "driver":
@@ -209,17 +211,39 @@ export async function change(
         p.password,
       );
       break;
+    case "deleteDriver": {
+      const [old] = await q("select id,name,code,active from people where id=$1 and role='driver' and code not like 'DELETED:%' for update",p.id);
+      if (!old) throw Error("conflict");
+      if ((await q("select id from jobs where driver=$1 and status<>'Completed' limit 1",p.id)).length) throw Error("activeTrips");
+      rows = await q("update people set active=false,password_hash=null,code='DELETED:'||id::text where id=$1 returning id",p.id);
+      await q("delete from sessions where person=$1",p.id);
+      auditTarget=JSON.stringify({id:p.id,before:old,after:{active:false,deleted:true}});
+      break;
+    }
+    case "deleteBill": {
+      const [old] = await q("select * from bills where id=$1 for update",p.id);
+      if (!old) throw Error("conflict");
+      rows = await q("delete from bills where id=$1 returning id",p.id);
+      auditTarget=JSON.stringify({id:p.id,before:old,after:null});
+      break;
+    }
+    case "deleteTemporary":
+      rows = await q("select id from people where id=$1 and role='driver' and (code like 'TEMP:%' or code like 'TEMP-%') for update", p.id);
+      if (!rows.length) throw Error("conflict");
+      await q("delete from sessions where person=$1", p.id);
+      rows = await q("delete from people p where p.id=$1 and not exists(select 1 from jobs where driver=p.id) and not exists(select 1 from bills where driver=p.id or creator=p.id) and not exists(select 1 from audit where actor=p.id) and not exists(select 1 from requests where actor=p.id) and not exists(select 1 from oauth where person=p.id) returning id", p.id);
+      break;
     case "reset":
     case "toggle":
       rows =
         op === "reset"
           ? await q(
-              "update people set password_hash=crypt($2,gen_salt('bf',12)) where id=$1 and role='driver' and code not like 'TEMP:%' returning id",
+              "update people set password_hash=crypt($2,gen_salt('bf',12)), code=case when code like 'TEMP:%' then 'TEMP-'||upper(replace(id::text,'-','')) else code end where id=$1 and role='driver' and code not like 'DELETED:%' returning id",
               p.id,
               p.password,
             )
           : await q(
-              "update people set active=not active where id=$1 and role='driver' returning id",
+              "update people set active=not active where id=$1 and role='driver' and code not like 'DELETED:%' returning id",
               p.id,
             );
       await q("delete from sessions where person=$1", p.id);
@@ -279,7 +303,7 @@ export async function change(
         );
         break;
       }
-      if (a.role === "driver" && p.date !== today()) throw Error("date");
+      if (a.role === "driver" && op === "bill" && p.date !== today()) throw Error("date");
       if (
         p.job &&
         op === "bill" &&
@@ -294,9 +318,10 @@ export async function change(
       )
         throw Error("job");
       let rate = v.rate;
+      let before: Row | undefined;
       if (op === "edit") {
         const [old] = await q(
-          "select vehicle,driver,rate,job from bills where id=$1 and status in ('Approved','Pending') for update",
+          "select * from bills where id=$1 and status in ('Approved','Pending','Rejected') for update",
           p.id,
         );
         if (
@@ -304,6 +329,8 @@ export async function change(
           (old.job && (old.vehicle !== p.vehicle || old.driver !== driver))
         )
           throw Error("invalid");
+        if (a.role === "driver" && (old.creator !== a.id || old.driver !== a.id || old.vehicle !== p.vehicle || String(old.date instanceof Date ? old.date.toISOString().slice(0,10) : old.date) !== p.date)) throw Error("forbidden");
+        before = old;
         if (old.vehicle === p.vehicle && old.rate) rate = old.rate;
       }
       const cost = price(p as any, rate);
@@ -336,6 +363,11 @@ export async function change(
               a.id,
               a.role === "driver" ? "Pending" : "Approved",
             );
+      if (op === "edit") {
+        if (a.role === "driver") await q("update bills set status='Pending' where id=$1",p.id);
+        const [after] = await q("select * from bills where id=$1",p.id);
+        auditTarget=JSON.stringify({id:p.id,before,after});
+      }
       break;
     }
     case "start":
@@ -390,7 +422,7 @@ export async function change(
     "insert into audit(actor,action,target) values($1,$2,$3)",
     a.id,
     op,
-    rows[0].id,
+    auditTarget ?? rows[0].id,
   );
 }
 export async function reminders(q: Query, webhook: string) {

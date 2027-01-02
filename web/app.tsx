@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   LogOut,
   Users,
+  History,
   Moon,
   Sun,
   X,
@@ -53,8 +54,9 @@ async function api(path: string, body?: Row, key = crypto.randomUUID()) {
   if (!res.ok) throw Error(result.error);
   return result;
 }
-const tabs = ["Overview", "Monthly", "Add bill", "Ledger", "Fleet", "PitStop", "Drivers", "Trips"];
-const icons = [Home, ChartColumn, PlusCircle, Receipt, Car, ShieldCheck, Users, CalendarClock];
+const isTemporary = (code: string) => /^TEMP[:-]/.test(code);
+const tabs = ["Overview", "Monthly", "Add bill", "Ledger", "Fleet", "PitStop", "Drivers", "Trips", "Activity log"];
+const icons = [Home, ChartColumn, PlusCircle, Receipt, Car, ShieldCheck, Users, CalendarClock, History];
 const types: Record<string, string> = {
   temporary: "Temporary driver",
   bill: "Add bill",
@@ -280,7 +282,8 @@ function App() {
         </div>
       </main>
     );
-  const { actor, bills, drivers, vehicles, jobs, documents, expenses } = d,
+  const { actor, bills, vehicles, jobs, documents, expenses } = d,
+    drivers = d.drivers.filter(x => !x.code.startsWith("DELETED:")),
     admin = actor.role === "admin";
   const params = new URLSearchParams(location.search);
   if (params.has("consent"))
@@ -322,7 +325,7 @@ function App() {
     window.scrollTo(0, 0);
   };
   const name = (id: string) =>
-    drivers.find((x) => x.id === id)?.name || actor.name;
+    d.drivers.find((x) => x.id === id)?.name || actor.name;
   const reg = (id: string) =>
     vehicles.find((x) => x.id === id)?.registration || "—";
   const selectV = vehicles.filter((x) => x.active);
@@ -375,7 +378,7 @@ function App() {
       await refresh();
       if (op === "bill") nav(0);
       notify(
-        op === "profile"
+        op === "deleteDriver" ? "Driver deleted; history retained" : op === "deleteBill" ? "Bill deleted; audit retained" : op === "deleteTemporary" ? "Temporary driver deleted" : op === "profile"
           ? "Vehicle details saved"
           : op === "renew"
             ? "Expiry date saved"
@@ -467,18 +470,19 @@ function App() {
         for (const k of ["rate", "batta", "flat", "toll", "diesel", "amount"])
           if (k in b) b[k] = Math.round(Number(b[k]) * 100);
         if (["reset", "snooze", "rates", "edit"].includes(dialog)) b.id = r.id;
-        if (["driver", "reset"].includes(dialog)) {
+        if (["driver", "temporary", "reset"].includes(dialog)) {
           if (b.password !== b.confirmPassword) { error("Passwords do not match."); return; }
           delete b.confirmPassword;
         }
         if (b.code) b.code = b.code.trim().toUpperCase();
+        if (dialog === "temporary" && !b.code.startsWith("TEMP-")) b.code = "TEMP-" + b.code;
         if (b.registration)
           b.registration = b.registration.replace(/\s/g, "").toUpperCase();
         if (isBill) {
           b.km100 = Math.round(Number(b.km || 0) * 100);
           delete b.km;
           b.flat ??= 0;
-          if (!admin) b.date = today();
+          if (!admin) b.date = dialog === "edit" ? r.date : today();
           if (r.link) b.job = r.id;
         }
         if (dialog === "profile") {
@@ -496,13 +500,12 @@ function App() {
       }}
     >
       {dialog === "profile" && <VehicleFields car={r} />}
-      {dialog === "temporary" && input("name", "Full name")}
-      {["driver", "reset"].includes(dialog) && (
+      {["driver", "temporary", "reset"].includes(dialog) && (
         <>
-          {dialog === "driver" && (
+          {["driver", "temporary"].includes(dialog) && (
             <>
               {input("name", "Full name")}
-              {input("code", "Driver ID")}
+              {input("code", dialog === "temporary" ? "Driver ID (TEMP- prefix added automatically)" : "Driver ID")}
             </>
           )}
           {dialog === "reset" && <p>Reset password for <b>{r.name}</b> ({r.code}). Existing sessions will be signed out.</p>}
@@ -526,7 +529,7 @@ function App() {
         choice(
           "vehicle",
           "Vehicle",
-          selectV.map((x) => [x.id, x.registration + " · " + x.model]),
+          selectV.filter(x => admin || dialog !== "edit" || x.id === r.vehicle).map((x) => [x.id, x.registration + " · " + x.model]),
         )}
       {(isBill || dialog === "assign") && (
         <>
@@ -540,7 +543,7 @@ function App() {
                   x.id,
                   x.name +
                     " · " +
-                    (x.code.startsWith("TEMP:") ? "Temporary" : x.code),
+                    (isTemporary(x.code) ? "Temporary · " + x.code : x.code),
                 ]),
             )}
           {input("customer", "Customer")}
@@ -704,16 +707,17 @@ function App() {
           {badge(x.status, x.status === "Approved" ? "green" : "")}
           <div className="actions">
             <button onClick={() => open("receipt", x)}>Receipt</button>
+            {admin && action("deleteBill",x,"Delete bill (audit retained)")}
             {admin && x.status === "Pending" && (
               <>
                 {action("approve", x, "Approve")}
                 {action("reject", x, "Reject")}
               </>
             )}
-            {admin && ["Approved", "Pending"].includes(x.status) && (
+            {["Approved", "Pending", "Rejected"].includes(x.status) && (admin || x.creator === actor.id && x.driver === actor.id) && (
               <>
                 <button onClick={() => open("edit", x)}>Edit</button>
-                {action("void", x, "Void")}
+                {admin && x.status !== "Rejected" && action("void", x, "Void")}
               </>
             )}
           </div>
@@ -813,7 +817,7 @@ function App() {
       onChange={(e) => filter(e.target.value)}
     />
   );
-  const navItems = admin ? [0, 6, 4, 7, 5, 2, 3, 1] : [0, 2, 3, 7];
+  const navItems = admin ? [0, 6, 4, 7, 5, 2, 3, 1, 8] : [0, 2, 3, 7];
   return (
     <div className={dark ? "shell dark" : "shell"}>
       <aside>
@@ -892,7 +896,8 @@ function App() {
                     <p>{queue.length} bills awaiting approval</p>
                     <p>{jobs.length} upcoming trips</p>
                     <button onClick={() => open("bill")}>+ Add bill</button>{" "}
-                    <button onClick={() => nav(6)}>Manage drivers</button>
+                    <button onClick={() => nav(6)}>Manage drivers</button>{" "}
+                    <button onClick={() => nav(8)}>Activity log</button>
                   </section>
                 </div>
                 {table("Pending approvals", queue)}
@@ -1016,20 +1021,21 @@ function App() {
           <>
             <div className="actions">
               <button onClick={() => open("driver")}>+ Create driver account</button>
-              <button onClick={() => open("temporary")}>+ Temporary driver (no login)</button>
+              <button onClick={() => open("temporary")}>+ Temporary driver</button>
             </div>
             <section>
               <h2>Driver accounts</h2>
               <p>{drivers.filter(x => x.active && !x.code.startsWith("TEMP:")).length} active login accounts · {drivers.length} driver records</p>
               <input type="search" aria-label="Search drivers" placeholder="Search name or driver ID" value={search} onChange={e => filter(e.target.value)} />
-              {!drivers.filter(x => [x.name, x.code.startsWith("TEMP:") ? "Temporary" : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).length && <p>No matching drivers.</p>}
-              {drivers.filter(x => [x.name, x.code.startsWith("TEMP:") ? "Temporary" : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).map(x => (
+              {!drivers.filter(x => [x.name, isTemporary(x.code) ? "Temporary " + x.code : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).length && <p>No matching drivers.</p>}
+              {drivers.filter(x => [x.name, isTemporary(x.code) ? "Temporary · " + x.code : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).map(x => (
                 <div className="row" key={x.id}>
-                  <div><b>{x.name}</b><small>{x.code.startsWith("TEMP:") ? "Temporary · no login" : "Driver ID: " + x.code}</small></div>
+                  <div><b>{x.name}</b><small>{x.code.startsWith("TEMP:") ? "Temporary · reset password to activate login" : (isTemporary(x.code) ? "Temporary · " : "") + "Driver ID: " + x.code}</small></div>
                   {badge(x.active ? "Active" : "Disabled", x.active ? "green" : "")}
                   <small>{jobs.filter(j => j.driver === x.id).length} open trips</small>
                   <div className="actions">
-                    {!x.code.startsWith("TEMP:") && <button disabled={busy} onClick={() => open("reset", x)}>Reset password</button>}
+                    <button disabled={busy} onClick={() => open("reset", x)}>Reset password</button>
+                    {action("deleteDriver", x, "Delete driver (history retained)")}
                     {x.active && <button disabled={busy} onClick={() => open("assign", {driver: x.id})}>Assign trip</button>}
                     {action("toggle", x, x.active ? "Disable account" : "Enable account")}
                   </div>
@@ -1037,6 +1043,16 @@ function App() {
               ))}
             </section>
           </>
+        )}
+        {admin && tab === 8 && (
+          <section><h2>Activity log</h2><p>Latest 500 events. Bill edits and deletions include original and updated values.</p>
+          {(d.audit || []).map(x => {
+            let detail: Row | undefined;
+            try { if (x.target?.startsWith("{")) detail=JSON.parse(x.target); } catch {}
+            return <div className="row" key={x.id}><div><b>{x.actor} · {x.action}</b><small>{new Date(x.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}</small><small>{detail?.id || x.target || ""}</small></div>
+              {detail && <details><summary>View changes</summary><div>{Object.keys({...detail.before,...detail.after}).filter(k => JSON.stringify(detail.before?.[k]) !== JSON.stringify(detail.after?.[k])).map(k => <p key={k}><b>{k}</b>: {String(detail.before?.[k] ?? "—")} → {String(detail.after?.[k] ?? "—")}</p>)}</div></details>}
+            </div>;
+          })}{!d.audit?.length && <p>No activity yet.</p>}</section>
         )}
         {tab === 7 && (
           <>
