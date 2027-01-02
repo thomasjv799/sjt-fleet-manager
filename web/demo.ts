@@ -113,7 +113,7 @@ export function demo(path: string, b: Row = {}, role = "admin") {
   else if (op === "bill" || op === "edit") {
     const x = {
       ...row,
-      ...price(p as any, vehicles.find((v) => v.id === p.vehicle)!.rate),
+      ...price(p as any, op === "edit" && find(data.bills).vehicle === p.vehicle && find(data.bills).rate ? find(data.bills).rate : vehicles.find((v) => v.id === p.vehicle)!.rate),
     };
     if (op === "edit") {
       const old=find(data.bills), before={...old};
