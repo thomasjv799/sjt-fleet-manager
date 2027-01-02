@@ -1,7 +1,14 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { DatabaseUnavailable, database, snapshot, change, reminders, type Query } from "./store.ts";
+import {
+  DatabaseUnavailable,
+  database,
+  snapshot,
+  change,
+  reminders,
+  type Query,
+} from "./store.ts";
 import { totals, type Actor } from "../shared.ts";
 type Env = {
   DATABASE_URL?: string;
@@ -15,7 +22,9 @@ type Env = {
 };
 export function databaseUrl(env: Pick<Env, "HYPERDRIVE" | "DATABASE_URL">) {
   // Hyperdrive credentials are request-scoped. Never persist or log them.
-  const url = env.HYPERDRIVE ? env.HYPERDRIVE.connectionString : env.DATABASE_URL;
+  const url = env.HYPERDRIVE
+    ? env.HYPERDRIVE.connectionString
+    : env.DATABASE_URL;
   if (!url) throw new DatabaseUnavailable();
   return url;
 }
@@ -138,7 +147,13 @@ app.use("*", async (c, next) => {
 });
 app.onError((err, c) => {
   if (err instanceof DatabaseUnavailable)
-    return c.json({ error: "The fleet database is temporarily unavailable. Please try again later." }, 503);
+    return c.json(
+      {
+        error:
+          "The fleet database is temporarily unavailable. Please try again later.",
+      },
+      503,
+    );
   if (err.message === "auth") {
     if (c.req.path === "/mcp")
       c.header(
@@ -149,6 +164,14 @@ app.onError((err, c) => {
       );
     return c.json({ error: "Please sign in again." }, 401);
   }
+  if (err.message === "conflict")
+    return c.json(
+      {
+        error:
+          "This record changed. Close the form and refresh before editing again.",
+      },
+      409,
+    );
   if (err.message === "forbidden")
     return c.json({ error: "Access denied." }, 403);
   return c.json(
@@ -166,7 +189,8 @@ app.onError((err, c) => {
 app.get("/api/config", (c) => c.json({ client: c.env.GOOGLE_CLIENT_ID }));
 app.post("/api/login", async (c) => {
   const b = await c.req.json();
-  let uid = "", verifiedEmail = "";
+  let uid = "",
+    verifiedEmail = "";
   if (b.credential) {
     const res = await fetch(
       "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=" +
@@ -189,7 +213,8 @@ app.post("/api/login", async (c) => {
     if (
       !res.ok ||
       u.providerId !== "google.com" ||
-      u.emailVerified !== true || typeof u.email !== "string" ||
+      u.emailVerified !== true ||
+      typeof u.email !== "string" ||
       !u.localId ||
       !u.idToken ||
       u.needConfirmation
@@ -229,9 +254,15 @@ app.post("/api/login", async (c) => {
          )
          insert into people(name,role,google_uid)
            select name,'admin',$3 from approved returning id`,
-        verifiedEmail, c.env.ORIGIN, uid,
+        verifiedEmail,
+        c.env.ORIGIN,
+        uid,
       );
-      if(p) await q("insert into audit(actor,action) values($1,'accept-invitation')",p.id)
+      if (p)
+        await q(
+          "insert into audit(actor,action) values($1,'accept-invitation')",
+          p.id,
+        );
     }
     if (!p) return null;
     if (!uid) await q("delete from attempts where bucket=$1", b.code);
@@ -359,6 +390,8 @@ export default {
   fetch: app.fetch,
   scheduled: async (_: unknown, env: Env) => {
     if (!env.REMINDER_WEBHOOK) return;
-    return database(databaseUrl(env), (q) => reminders(q, env.REMINDER_WEBHOOK));
+    return database(databaseUrl(env), (q) =>
+      reminders(q, env.REMINDER_WEBHOOK),
+    );
   },
 };

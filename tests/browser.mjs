@@ -27,6 +27,19 @@ for (const [engine, width] of [
       .first()
       .click();
     await p.getByText("Renewal history").waitFor();
+    await p.locator(".vehicleTile").first().click();
+    await p.getByRole("button", { name: "Edit details" }).click();
+    await p.keyboard.press("Escape");
+    await p.getByRole("button", { name: "Edit details" }).click();
+    await p.locator("[name=nickname]").fill("Test sedan");
+    await p.getByText("Save", { exact: true }).click();
+    await p.getByRole("heading", { name: "Test sedan" }).waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await p.getByRole("button", { name: "All vehicles" }).click();
     await p.getByText("Renew", { exact: true }).first().click();
     await p.locator("[name=expiry]").fill("2031-01-01");
     await p.getByText("Save", { exact: true }).click();

@@ -23,9 +23,9 @@ import {
   type Data,
   type Row,
 } from "../shared.ts";
+import { Garage, VehiclePage, VehicleFields, dateLabel } from "./vehicles";
 import "./style.css";
 import "./glass.css";
-import "./login.css";
 const mock = import.meta.env.MODE === "demo";
 let token = "",
   demoRole = "admin";
@@ -54,6 +54,7 @@ const types: Record<string, string> = {
   vehicle: "Add vehicle",
   assign: "Assign trip",
   driver: "Add driver",
+  profile: "Edit vehicle details",
   rates: "Vehicle rates",
   reset: "Reset password",
   renew: "Record renewal",
@@ -64,24 +65,24 @@ const types: Record<string, string> = {
 const badge = (s: string, cls = "") => (
   <span className={"badge " + cls}>{s}</span>
 );
-const review = mock && import.meta.env.VITE_REVIEW === 'on';
+const review = mock && import.meta.env.VITE_REVIEW === "on";
 const brand = (
   <div className="brand">
     <Car />
     <div>
-      St Joseph’s<small>Tours & Travels</small><span className="since">SINCE 1999</span>
+      St Joseph’s<small>Tours & Travels</small>
+      <span className="since">SINCE 1999</span>
     </div>
   </div>
 );
-function FleetLogo(props: React.SVGProps<SVGSVGElement>) {
-  return <svg viewBox="0 0 556 211" xmlns="http://www.w3.org/2000/svg" {...props}><path fill="#0645b5" fillRule="evenodd" d="M235,179 238,181 241,186 239,188 235,188 233,186 233,181ZM426,169 428,169 430,172 429,176 423,175 423,173ZM356,169 359,171 360,183 357,188 355,188 353,186 353,172ZM85,169 88,171 89,174 89,184 86,189 82,185 82,172ZM483,165 479,169 479,175 488,184 488,186 485,189 479,188 479,191 481,193 488,193 493,188 493,182 484,173 484,171 486,169 492,170 492,166 491,165ZM423,165 418,171 417,183 420,191 423,193 430,193 434,190 435,184 434,183 430,184 430,186 426,189 424,187 423,181 424,180 435,180 436,174 435,170 432,166ZM382,165 389,192 393,193 395,191 402,165 396,166 392,181 390,178 388,166ZM351,165 347,172 348,190 351,193 358,192 364,193 365,192 365,165 359,166ZM331,165 327,165 325,167 324,165 318,166 318,192 319,193 324,193 324,173 327,170 331,169ZM183,165 179,168 178,175 187,184 187,187 184,189 179,188 179,192 180,193 188,193 191,191 193,184 192,181 185,175 184,171 186,169 191,170 192,167 190,165ZM161,165 158,165 156,167 154,165 149,166 149,192 150,193 154,193 155,191 155,172 157,170 161,169ZM113,165 113,188 118,193 126,193 130,189 131,167 130,165 125,165 125,185 123,188 120,188 118,185 118,165ZM82,165 78,168 76,173 76,185 80,192 89,193 92,191 95,183 94,171 91,166ZM237,160 239,160 241,163 238,169 235,166 235,162ZM236,155 232,157 229,162 229,166 232,174 227,180 227,188 230,192 234,194 241,193 243,191 246,193 252,193 248,186 251,183 251,180 248,178 245,181 240,174 246,166 246,161 242,156ZM285,153 284,158 290,159 290,192 295,193 296,192 296,160 298,158 302,158 303,154 301,153 300,154 299,153ZM44,153 43,158 49,159 49,192 55,193 55,159 62,158 62,154 60,153 58,154ZM455,152 454,153 454,193 459,193 459,152ZM355,85 356,84 357,86 356,87ZM384,76 385,77 384,83 377,93 370,100 362,99 361,98 367,88 376,79 381,76ZM288,75 290,81 290,88 287,95 283,99 281,99 273,90ZM504,74 506,76 507,87 504,95 498,101 487,90ZM248,72 249,74 244,83 245,97 238,104 232,104 229,98 230,91 236,81ZM336,69 337,70 336,76 327,84 321,86 320,84 325,76 330,71ZM517,55 509,56 496,74 485,85 477,90 475,93 477,105 483,113 490,117 501,117 508,114 521,102 527,93 527,88 513,102 507,105 503,104 515,91 520,82 521,72 518,65 518,56ZM146,40 144,39 137,40 132,44 125,55 113,56 105,65 104,70 114,70 115,71 110,79 99,92 99,95 102,93 104,94 101,104 102,111 104,114 106,115 117,114 123,110 137,95 137,90 136,90 126,99 120,102 117,102 114,98 116,88 126,70 136,70 146,57 146,55 139,55 138,54 145,45ZM107,30 102,27 92,25 73,26 60,29 45,36 40,40 34,47 30,56 30,66 32,70 41,75 72,84 77,87 80,92 76,96 61,102 47,104 26,104 21,102 22,100 26,98 26,96 16,97 9,101 4,108 4,115 6,118 12,121 21,123 44,123 64,119 83,109 87,105 91,97 91,89 87,82 74,74 44,63 42,59 48,52 60,46 71,43 92,42 93,43 83,52 83,54 85,54 104,45 108,41 109,33ZM488,19 483,19 476,25 474,29 474,34 477,38 474,43 479,42 488,32 491,25 491,23ZM450,21 448,19 442,19 434,27 420,47 410,64 401,82 399,91 395,96 385,103 379,104 377,102 389,90 394,83 398,74 398,68 395,64 389,64 378,70 370,78 369,77 372,70 386,51 385,46 380,46 377,47 370,54 348,88 337,99 327,104 322,103 318,98 318,94 320,92 325,91 333,87 344,78 347,73 346,64 340,61 335,61 323,66 312,77 309,82 306,92 295,102 288,104 287,102 298,91 303,82 303,71 300,64 301,57 294,56 290,59 287,65 277,78 260,94 256,93 261,79 260,72 257,69 257,65 254,62 247,61 235,66 226,75 221,84 220,88 221,105 224,110 228,113 239,114 246,109 252,101 258,101 263,99 267,108 270,111 278,115 284,115 293,111 305,100 309,110 315,115 326,115 335,110 342,103 355,86 356,88 353,95 336,126 334,132 334,141 336,143 340,143 343,140 347,133 356,109 367,115 377,115 387,110 397,101 399,103 399,107 401,112 405,113 423,88 430,81 432,83 425,94 422,101 421,108 422,112 426,115 433,114 452,95 452,90 451,90 438,101 434,100 434,95 448,73 448,69 445,65 442,64 432,69 423,77 409,94 408,91 410,85 421,71 446,33 450,25Z"/><path fill="#e50914" d="M226,20 222,18 216,18 203,24 188,38 178,53 176,59 174,61 169,80 169,94 170,97 174,100 180,98 187,91 194,81 193,80 183,88 182,87 183,74 187,63 195,48 211,31 215,29 220,30 220,40 217,53 209,75 197,99 192,106 172,117 158,130 151,142 150,149 152,153 159,154 164,151 184,130 199,108 212,100 214,100 219,96 219,92 209,97 207,96 218,76 226,54 230,35 230,28Z"/></svg>;
-}
 function App() {
   const [d, set] = useState<Data>(),
     [err, error] = useState(""),
     [tab, go] = useState(0),
     [dialog, show] = useState(""),
     [r, pick] = useState<Row>({}),
+    [selected, selectCar] = useState(""),
+    [notice, notify] = useState(""),
     [search, filter] = useState(""),
     [month, period] = useState(today().slice(0, 7)),
     [limit, more] = useState(25),
@@ -118,7 +119,10 @@ function App() {
     });
   }
   useEffect(() => {
-    if(review){void login({role:'admin'}); return}
+    if (review) {
+      void login({ role: "admin" });
+      return;
+    }
     if (mock || d) return;
     api("config")
       .then(({ client }) => {
@@ -147,57 +151,61 @@ function App() {
     }, 60000);
     return () => clearInterval(timer);
   }, [d, dialog]);
+  useEffect(() => {
+    if (!dialog) return;
+    const prev = document.activeElement as HTMLElement;
+    const panel = document.querySelector<HTMLElement>("[role=dialog]");
+    const nodes = () =>
+      Array.from(
+        panel?.querySelectorAll<HTMLElement>(
+          "button:not(:disabled),input:not(:disabled),select:not(:disabled)",
+        ) || [],
+      );
+    (panel?.querySelector<HTMLElement>("input,select") || nodes()[0])?.focus();
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === "Escape")
+        panel?.querySelector<HTMLButtonElement>(".close")?.click();
+      if (e.key !== "Tab") return;
+      const all = nodes(),
+        first = all[0],
+        last = all.at(-1);
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
+      }
+    };
+    document.addEventListener("keydown", keys);
+    return () => {
+      document.removeEventListener("keydown", keys);
+      prev?.focus();
+    };
+  }, [dialog]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(""), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   if (!d)
     return (
-      <main className="login fleet-login">
-        <div className="fleet-story">
-          <FleetLogo className="fleet-logo" role="img" aria-label="St Joseph’s Tours & Travels" />
-          <div className="fleet-rule" />
-          <h1>Manage your fleet, effortlessly.</h1>
-          <p>Operations, drivers, vehicles and compliance — all in one platform.</p>
-          <div className="fleet-demo" aria-hidden="true">
-            <span className="fleet-chip one">Fleet</span><span className="fleet-chip two">Drivers</span>
-            <div className="fleet-demo-head"><ChartColumn /> Fleet overview</div>
-            <div className="fleet-demo-body">
-              <div className="fleet-bars">{[25,45,38,60,49,70,63,90].map((h,i)=><i key={i} style={{"--h":h+"%","--delay":i*75+"ms"} as React.CSSProperties}/>)}</div>
-              <div className="fleet-metrics"><span>Vehicles <b>12</b></span><span>Drivers <b>08</b></span><span>Alerts <b>02</b></span></div>
-            </div>
-            <div className="fleet-demo-caption">Illustrative dashboard</div>
-            <span className="fleet-chip three">Compliance</span><span className="fleet-chip four">Maintenance</span>
-          </div>
-          <div className="fleet-scene" aria-hidden="true">
-            <div className="fleet-track" />
-            <svg className="fleet-coach" viewBox="0 0 280 120" xmlns="http://www.w3.org/2000/svg">
-              <defs><linearGradient id="coachBody" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#fff"/><stop offset="1" stopColor="#cad9e7"/></linearGradient><linearGradient id="coachGlass"><stop stopColor="#142b42"/><stop offset="1" stopColor="#346985"/></linearGradient></defs>
-              <path d="M8 82V27Q8 12 29 12H231Q255 12 264 35L271 74V96H8Z" fill="url(#coachBody)" stroke="#9fb4cb" strokeWidth="1.5"/>
-              <path d="M18 22H229Q246 22 252 39L257 52H18Z" fill="url(#coachGlass)"/>
-              {[52,89,126,163,200,234].map(x=><path key={x} d={`M${x} 22V52`} stroke="#a9bfcc" strokeWidth="2"/>)}
-              <path d="M10 86Q53 66 91 85T179 85Q215 70 267 78" fill="none" stroke="#0645b5" strokeWidth="5"/>
-              <path d="M10 92Q53 72 91 91T179 91Q215 76 267 84" fill="none" stroke="#e50914" strokeWidth="2.5"/>
-              <rect x="65" y="53" width="150" height="42" rx="3" fill="#fff"/>
-              <FleetLogo x="65" y="53" width="150" height="42" />
-              <rect x="258" y="68" width="12" height="7" rx="3" fill="#fff3bd"/><rect x="8" y="70" width="5" height="8" rx="2" fill="#e50914"/>
-              {[49,222].map(x=><g key={x}><circle cx={x} cy="97" r="15" fill="#182739"/><circle cx={x} cy="97" r="7" fill="#a9bacb"/><circle cx={x} cy="97" r="3" fill="#62788c"/></g>)}
-              <path d="M258 40h12v10" fill="none" stroke="#283e54" strokeWidth="3"/>
-            </svg>
-          </div>
-        </div>
-        <div className="fleet-auth-wrap">
-        <section className="fleet-auth">
-          <div className="fleet-auth-icon"><Car size={30} /></div>
-          <h2>Login to Fleet Platform</h2>
-          <p className="fleet-subtitle">Secure access for drivers and staff.</p>
+      <main className="login">
+        <section>
+          <div className="hero">{brand}</div>
+          <h2>Sign in to your fleet</h2>
           {mock ? (
-            <div className="fleet-preview">
+            <>
               <p>Preview with sample records</p>
               {["admin", "driver"].map((role) => (
                 <button key={role} onClick={() => login({ role })}>
                   Preview as {role}
                 </button>
               ))}
-            </div>
+            </>
           ) : (
             <>
+              <div id="google" />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -210,22 +218,23 @@ function App() {
               >
                 <label>
                   Driver ID
-                  <input required name="code" autoComplete="username" placeholder="Enter your driver ID" />
+                  <input required name="code" autoComplete="username" />
                 </label>
                 <label>
                   Password
-                  <input required type="password" name="password" autoComplete="current-password" placeholder="Enter your password" />
+                  <input
+                    required
+                    type="password"
+                    name="password"
+                    autoComplete="current-password"
+                  />
                 </label>
-                <button className="fleet-submit" disabled={busy}>{busy ? "Signing in…" : "Driver sign in"}</button>
+                <button disabled={busy}>Driver sign in</button>
               </form>
-              <div className="fleet-divider">Staff / admin access</div>
-              <div id="google" />
             </>
           )}
           <p role="alert">{err}</p>
-          <p className="fleet-security"><ShieldCheck /> Authorised personnel only</p>
         </section>
-        </div>
       </main>
     );
   const { actor, bills, drivers, vehicles, jobs, documents, expenses } = d,
@@ -262,6 +271,8 @@ function App() {
     );
   const nav = (n: number) => {
     go(n);
+    selectCar("");
+    notify("");
     filter("");
     more(25);
     error("");
@@ -273,8 +284,17 @@ function App() {
     vehicles.find((x) => x.id === id)?.registration || "—";
   const selectV = vehicles.filter((x) => x.active);
   const v = vehicles.find((x) => x.id === vid);
-  const needsRate = v?.rate == null && !(dialog === "edit" && vid === r.vehicle && r.rate);
-  const localVehicles = selectV.filter(x => !x.pitstop);
+  const needsRate =
+    v?.rate == null && !(dialog === "edit" && vid === r.vehicle && r.rate);
+  const currentCar = selectV.find((c) => c.id === selected);
+  const detail = (id: string) => {
+    go(5);
+    selectCar(id);
+    window.scrollTo(0, 0);
+    window.requestAnimationFrame?.(() =>
+      document.querySelector<HTMLElement>("main h1")?.focus(),
+    );
+  };
   const docs = documents
     .filter((x) => selectV.some((v) => v.id === x.vehicle))
     .sort((a, b) => a.expiry.localeCompare(b.expiry));
@@ -311,6 +331,13 @@ function App() {
       pick({});
       await refresh();
       if (op === "bill") nav(0);
+      notify(
+        op === "profile"
+          ? "Vehicle details saved"
+          : op === "renew"
+            ? "Expiry date saved"
+            : "Changes saved",
+      );
     });
   const action = (op: string, x: Row, title: string) => (
     <button
@@ -406,9 +433,21 @@ function App() {
           if (!admin) b.date = today();
           if (r.link) b.job = r.id;
         }
+        if (dialog === "profile") {
+          const { nickname, ...details } = b;
+          save(dialog, {
+            id: r.id,
+            nickname,
+            ...(r.pitstop
+              ? { details: { ...details, revision: r.pitstop.revision } }
+              : {}),
+          });
+          return;
+        }
         save(dialog, b);
       }}
     >
+      {dialog === "profile" && <VehicleFields car={r} />}
       {dialog === "temporary" && input("name", "Full name")}
       {["driver", "reset"].includes(dialog) && (
         <>
@@ -437,7 +476,7 @@ function App() {
         choice(
           "vehicle",
           "Vehicle",
-          (dialog === "renew" ? localVehicles : selectV).map((x) => [x.id, x.registration + " · " + x.model]),
+          selectV.map((x) => [x.id, x.registration + " · " + x.model]),
         )}
       {(isBill || dialog === "assign") && (
         <>
@@ -465,12 +504,17 @@ function App() {
           <label>
             <input
               type="checkbox"
-              checked={flat || needsRate} disabled={needsRate}
+              checked={flat || needsRate}
+              disabled={needsRate}
               onChange={(e) => fixed(e.target.checked)}
             />{" "}
             Fixed package
           </label>
-          {needsRate && <small>Set a kilometre rate in Fleet to use distance billing.</small>}
+          {needsRate && (
+            <small>
+              Set a kilometre rate in Fleet to use distance billing.
+            </small>
+          )}
           {flat || needsRate ? (
             amt("flat", "Package fare", r.fare)
           ) : (
@@ -512,6 +556,11 @@ function App() {
             "kind",
             "Document",
             kinds.map((k) => [k, k]),
+          )}
+          {v?.pitstop && (
+            <small>
+              This date also updates PitStop and clears the current snooze.
+            </small>
           )}
           {input("expiry", "Valid until", "date")}
         </>
@@ -566,20 +615,42 @@ function App() {
       <h2>
         {title} <small>{items.length}</small>
       </h2>
-      {!items.length && <p>Nothing to show</p>}
+      {!items.length && (
+        <p>
+          {title === "Pending approvals"
+            ? "All caught up. No bills need approval."
+            : search
+              ? "No matching bills. Try a customer, route or registration."
+              : "No bills in this period."}
+        </p>
+      )}
+      {!!items.length && (
+        <div className="billGrid columnNames" aria-hidden="true">
+          <span>Customer / route</span>
+          <span>Vehicle / driver</span>
+          <span>Total fare</span>
+          <span>Status</span>
+          <span>Actions</span>
+        </div>
+      )}
       {items.slice(0, limit).map((x) => (
-        <div className="row" key={x.id}>
+        <div className="row billGrid" key={x.id}>
           <div>
+            <span className="mobileLabel">Customer / route</span>
             <b>{x.customer}</b>
             <small>
-              {x.route} · {x.date}
+              {x.route} · {dateLabel(x.date)}
             </small>
           </div>
           <div>
+            <span className="mobileLabel">Vehicle / driver</span>
             {reg(x.vehicle)}
             <small>{name(x.driver)}</small>
           </div>
-          <strong>{money(x.gross)}</strong>
+          <strong>
+            <span className="mobileLabel">Total fare</span>
+            {money(x.gross)}
+          </strong>
           {badge(x.status, x.status === "Approved" ? "green" : "")}
           <div className="actions">
             <button onClick={() => open("receipt", x)}>Receipt</button>
@@ -621,10 +692,14 @@ function App() {
       {!items.length && <p>No matching documents</p>}
       {items.map((x) => (
         <div className="row" key={x.id}>
-          <b>{reg(x.vehicle)}</b>
+          <button className="linkCar" onClick={() => detail(x.vehicle)}>
+            {reg(x.vehicle)}
+          </button>
           <span>
             {x.kind}
-            <small>{x.expiry}</small>
+            <small>
+              Valid until <time dateTime={x.expiry}>{x.expiry}</time>
+            </small>
           </span>
           {badge(
             days(x.expiry) < 0
@@ -635,11 +710,12 @@ function App() {
             days(x.expiry) < 0 ? "red" : days(x.expiry) > 7 ? "green" : "",
           )}
           <div className="actions">
-            {vehicles.find(car => car.id === x.vehicle)?.pitstop ? <small>Managed in PitStop</small> : <>
-            <button onClick={() => open("renew", x)}>Renew</button>
-            <button onClick={() => open("snooze", x)}>
-              {x.until > today() ? "Paused to " + x.until : "Snooze"}
-            </button></>}
+            <>
+              <button onClick={() => open("renew", x)}>Renew</button>
+              <button onClick={() => open("snooze", x)}>
+                {x.until > today() ? "Paused to " + x.until : "Snooze"}
+              </button>
+            </>
           </div>
         </div>
       ))}
@@ -677,7 +753,11 @@ function App() {
   const find = (
     <input
       type="search"
-      placeholder="Search records"
+      placeholder={
+        tab === 5
+          ? "Search by vehicle, registration or document"
+          : "Search customer, registration, driver or route"
+      }
       aria-label="Search records"
       value={search}
       onChange={(e) => filter(e.target.value)}
@@ -693,6 +773,7 @@ function App() {
             const Icon = icons[i];
             return (
               <button
+                aria-current={i === tab ? "page" : undefined}
                 className={i === tab ? "current" : ""}
                 key={i}
                 onClick={() => (i === 2 ? open("bill") : nav(i))}
@@ -715,7 +796,13 @@ function App() {
               {mock ? "SAMPLE DATA" : actor.name + " · " + actor.role} ·{" "}
               {today()}
             </small>
-            <h1>{admin && tab===0?'Welcome back, '+actor.name:!admin && tab === 3 ? "My bills" : tabs[tab]}</h1>
+            <h1 tabIndex={-1}>
+              {admin && tab === 0
+                ? "Welcome back, " + actor.name
+                : !admin && tab === 3
+                  ? "My bills"
+                  : tabs[tab]}
+            </h1>
           </div>
           <div className="actions">
             {admin && tab === 0 && (
@@ -738,6 +825,11 @@ function App() {
             </button>
           </div>
         </header>
+        {notice && (
+          <div className="feedback" role="status">
+            {notice}
+          </div>
+        )}
         {err && !dialog && <p role="alert">{err}</p>}
         {tab === 0 && (
           <>
@@ -765,6 +857,7 @@ function App() {
         {tab === 1 && (
           <>
             <input
+              aria-label="Report month"
               type="month"
               value={month}
               onChange={(e) => period(e.target.value)}
@@ -791,8 +884,12 @@ function App() {
                   .reduce((a, e) => a + e.amount, 0);
                 return (
                   <div className="row" key={x.id}>
-                    <b>{x.registration}</b>Expenses {money(cost)}
+                    <button onClick={() => detail(x.id)}>
+                      {x.registration}
+                    </button>
+                    <span>Expenses {money(cost)}</span>
                     <strong>
+                      Net after expenses ·{" "}
                       {money(
                         totals(rows.filter((b) => b.vehicle === x.id)).net -
                           cost,
@@ -840,14 +937,20 @@ function App() {
               <h2>Vehicles</h2>
               {vehicles.map((x) => (
                 <div className="row" key={x.id}>
-                  <b>{x.registration}</b>
-                  {x.model}
-                  <span>{x.rate == null ? "Rate not set" : money(x.rate) + "/km"}</span>
-                  {x.pitstop && <details>
-                    <summary>PitStop details</summary>
-                    {Object.entries(x.pitstop).map(([key, value]) =>
-                      value ? <p key={key}>{key[0].toUpperCase()+key.slice(1)} · {String(value)}</p> : null)}
-                  </details>}
+                  <button
+                    className="linkCar"
+                    disabled={!x.active}
+                    onClick={() => detail(x.id)}
+                  >
+                    {x.model} · {x.registration}
+                  </button>
+                  <span>
+                    {x.rate == null ? "Rate not set" : money(x.rate) + "/km"}
+                  </span>
+                  {badge(
+                    x.active ? "Active" : "Archived",
+                    x.active ? "green" : "",
+                  )}
                   <div className="actions">
                     <button onClick={() => open("rates", x)}>Rates</button>
                     {action("archive", x, x.active ? "Archive" : "Restore")}
@@ -875,16 +978,38 @@ function App() {
             {assignments}
           </>
         )}
-        {tab === 5 && (
+        {admin && tab === 5 && currentCar && (
+          <VehiclePage
+            car={currentCar}
+            docs={docs}
+            costs={expenses}
+            history={d.history}
+            open={open}
+            back={() => detail("")}
+          />
+        )}
+        {admin && tab === 5 && !currentCar && (
           <>
             {find}
+            <Garage
+              cars={selectV}
+              docs={docs}
+              search={search}
+              select={detail}
+            />
             <div className="actions">
-              {localVehicles.length > 0 && <button onClick={() => open("renew")}>Add document</button>}
+              {selectV.length > 0 && (
+                <button onClick={() => open("renew")}>Add document</button>
+              )}
               <button onClick={() => open("expense")}>Add expense</button>
             </div>
             {docRows(
               docs.filter((x) =>
-                (reg(x.vehicle) + x.kind + (vehicles.find(car => car.id === x.vehicle)?.model ?? ""))
+                (
+                  reg(x.vehicle) +
+                  x.kind +
+                  (vehicles.find((car) => car.id === x.vehicle)?.model ?? "")
+                )
                   .toLowerCase()
                   .includes(search.toLowerCase()),
               ),
@@ -905,15 +1030,17 @@ function App() {
             </section>
             <section>
               <h2>Expenses</h2>
+              {!expenses.length && <p>No vehicle expenses recorded yet.</p>}
               {expenses.map((x) => (
                 <p key={x.id}>
-                  {x.date} · {reg(x.vehicle)} · {x.description} ·{" "}
-                  {money(x.amount)}
+                  {x.date} · {reg(x.vehicle)} ·{" "}
+                  {x.description.replaceAll("_", " ")} · {money(x.amount)}
                 </p>
               ))}
             </section>
             <section>
               <h2>Renewal history</h2>
+              {!d.history.length && <p>Saved renewals will appear here.</p>}
               {d.history.map((x) => (
                 <p key={x.id}>
                   {reg(x.vehicle)} · {x.kind} · {x.expiry}

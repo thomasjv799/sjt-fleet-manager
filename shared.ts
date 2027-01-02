@@ -37,7 +37,30 @@ export const bill = z.strictObject({
   diesel: amount,
   payment: z.enum(["Direct to Owner", "Google Pay", "Cash"]),
 });
+const optionalField = z.string().trim().max(160);
 export const operations = {
+  profile: z.strictObject({
+    id,
+    nickname: text,
+    details: z
+      .strictObject({
+        revision: z.string().nullable(),
+        model: optionalField,
+        maker: optionalField,
+        class: optionalField,
+        fuel: optionalField,
+        emission: optionalField,
+        owner: optionalField,
+        registered: z.union([date, z.literal("")]),
+        rto: optionalField,
+        state: optionalField,
+        insurer: optionalField,
+        policy: optionalField,
+        permit: optionalField,
+        permitNo: optionalField,
+      })
+      .optional(),
+  }),
   temporary: z.strictObject({ name: text }),
   driver: z.strictObject({
     name: text,
@@ -107,7 +130,10 @@ export type Data = {
 };
 export function price(b: z.infer<typeof bill>, rate: number | null) {
   rate ??= 0;
-  if ((!b.flat && (!Number.isSafeInteger(rate) || rate <= 0)) || !!b.km100 === !!b.flat)
+  if (
+    (!b.flat && (!Number.isSafeInteger(rate) || rate <= 0)) ||
+    !!b.km100 === !!b.flat
+  )
     throw Error("fare");
   const fare = b.flat || Math.round((b.km100 * rate) / 100);
   const gross = fare + b.batta + b.toll;

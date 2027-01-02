@@ -48,3 +48,20 @@ begin
  then raise exception 'linked-only access failed'; end if;
 end $$;
 reset role;
+alter table public.vehicles add column manufacturer text, add column emission_norms text,
+ add column state text, add column owner_name text, add column insurance_policy_no text, add column permit_no text;
+\ir ../db/005-pitstop-edit.sql
+set role sjt_runtime;
+do $$
+declare linked uuid;
+begin
+ select id into strict linked from fleet_vehicles where pitstop->>'nickname'='Linked car';
+ update public.vehicles set nickname='Edited' where id=7;
+ if not found then raise exception 'linked edit blocked'; end if;
+ update public.vehicles set nickname='Forbidden' where id=8;
+ if found then raise exception 'unlinked edit allowed'; end if;
+ perform snooze_document((select id from fleet_documents where kind='Insurance'),'2030-01-01');
+ perform renew_document(linked,'Insurance','2032-01-01');
+ if not exists(select 1 from fleet_documents where expiry='2032-01-01') then raise exception 'date edit failed'; end if;
+end $$;
+reset role;

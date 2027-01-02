@@ -21,11 +21,22 @@ export async function database<T>(
     connectionTimeoutMillis: 6000,
   });
   // Observe only lifecycle events. Never capture authentication payloads.
-  const connection = (db as Client & { connection?: import("node:events").EventEmitter }).connection;
+  const connection = (
+    db as Client & { connection?: import("node:events").EventEmitter }
+  ).connection;
   let phase = "initial";
-  for (const event of ["connect", "sslconnect", "authenticationSASL",
-    "authenticationSASLContinue", "authenticationSASLFinal", "backendKeyData", "readyForQuery"]) {
-    connection?.once(event, () => { phase = event; });
+  for (const event of [
+    "connect",
+    "sslconnect",
+    "authenticationSASL",
+    "authenticationSASLContinue",
+    "authenticationSASLFinal",
+    "backendKeyData",
+    "readyForQuery",
+  ]) {
+    connection?.once(event, () => {
+      phase = event;
+    });
   }
   let started = false;
   try {
@@ -45,13 +56,21 @@ export async function database<T>(
       // Never log PostgreSQL messages, URLs or authentication material.
       const code = (e as { code?: string })?.code ?? "";
       const reason = e instanceof Error ? e.message : "";
-      console.error("Database connection failed",
-        /^[A-Z0-9_]{5,36}$/.test(code) ? code :
-        /password|SASL|authentication/i.test(reason) ? "authentication" :
-        /tenant|user not found/i.test(reason) ? "pooler role" :
-        /SSL|TLS|certificate/i.test(reason) ? "TLS" :
-        /timeout/i.test(reason) ? "timeout" : "connection",
-        phase);
+      console.error(
+        "Database connection failed",
+        /^[A-Z0-9_]{5,36}$/.test(code)
+          ? code
+          : /password|SASL|authentication/i.test(reason)
+            ? "authentication"
+            : /tenant|user not found/i.test(reason)
+              ? "pooler role"
+              : /SSL|TLS|certificate/i.test(reason)
+                ? "TLS"
+                : /timeout/i.test(reason)
+                  ? "timeout"
+                  : "connection",
+        phase,
+      );
       throw new DatabaseUnavailable("Database unavailable", { cause: e });
     }
     throw e;
@@ -79,7 +98,8 @@ export async function snapshot(q: Query, actor: Actor) {
     bills,
     jobs,
     vehicles: await q(
-      admin ? "select * from fleet_vehicles order by registration"
+      admin
+        ? "select * from fleet_vehicles order by registration"
         : "select * from vehicles where active order by registration",
     ),
     drivers: admin
@@ -98,7 +118,9 @@ export async function snapshot(q: Query, actor: Actor) {
         )
       : [],
     expenses: admin
-      ? await q("select id,vehicle,date::text as date,description,amount::float8 as amount from fleet_expenses order by fleet_expenses.date desc")
+      ? await q(
+          "select id,vehicle,date::text as date,description,amount::float8 as amount from fleet_expenses order by fleet_expenses.date desc",
+        )
       : [],
   };
 }
@@ -123,6 +145,48 @@ export async function change(
     return;
   let rows: Row[] = [];
   switch (op) {
+    case "profile": {
+      const d = p.details;
+      const [car] = await q(
+        "select * from fleet_vehicles where id=$1 and active",
+        p.id,
+      );
+      if (!car || !!car.pitstop !== !!d) throw Error("conflict");
+      if (d) {
+        const updated = await q(
+          `update public.vehicles as v set nickname=$2,model=$3,manufacturer=$4,vehicle_class=$5,
+          fuel_type=$6,emission_norms=$7,owner_name=$8,registration_date=$9,rto=$10,state=$11,
+          insurance_company=$12,insurance_policy_no=$13,permit_type=$14,permit_no=$15,updated_at=now()
+          from sjt.pitstop_links l where l.vehicle=$1 and v.id=l.source_id
+          and v.updated_at is not distinct from $16::timestamptz returning v.id`,
+          p.id,
+          p.nickname,
+          ...[
+            d.model,
+            d.maker,
+            d.class,
+            d.fuel,
+            d.emission,
+            d.owner,
+            d.registered,
+            d.rto,
+            d.state,
+            d.insurer,
+            d.policy,
+            d.permit,
+            d.permitNo,
+          ].map((v) => v || null),
+          d.revision,
+        );
+        if (!updated.length) throw Error("conflict");
+      }
+      rows = await q(
+        "update vehicles set model=$2 where id=$1 and active returning id",
+        p.id,
+        p.nickname,
+      );
+      break;
+    }
     case "temporary":
       rows = await q(
         "insert into people(name,code,role) values($1,'TEMP:'||gen_random_uuid()::text,'driver') returning id",
