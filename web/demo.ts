@@ -151,7 +151,7 @@ export function demo(path: string, b: Row = {}, role = "admin") {
   else if (op === "deleteTemporary") {
     const x = find(drivers);
     if (!x || !/^TEMP[:-]/.test(x.code) || data.jobs.some(j => j.driver === p.id) || data.bills.some(b => b.driver === p.id || b.creator === p.id)) throw Error("Cannot delete a driver with trip history.");
-    drivers.splice(drivers.indexOf(x), 1);
+    drivers.splice(drivers.findIndex(d => d.id === x.id), 1);
   }
   else if (op === "reset")
     throw Error("Password changes require a live database.");
