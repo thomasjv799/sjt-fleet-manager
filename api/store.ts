@@ -197,8 +197,8 @@ export async function change(
     }
     case "temporary":
       rows = await q(
-        "insert into people(name,code,role) values($1,'TEMP:'||gen_random_uuid()::text,'driver') returning id",
-        p.name,
+        "insert into people(name,code,role,password_hash) values($1,$2,'driver',crypt($3,gen_salt('bf',12))) returning id",
+        p.name, p.code, p.password,
       );
       break;
     case "driver":
@@ -209,12 +209,18 @@ export async function change(
         p.password,
       );
       break;
+    case "deleteTemporary":
+      rows = await q("select id from people where id=$1 and role='driver' and (code like 'TEMP:%' or code like 'TEMP-%') for update", p.id);
+      if (!rows.length) throw Error("conflict");
+      await q("delete from sessions where person=$1", p.id);
+      rows = await q("delete from people p where p.id=$1 and not exists(select 1 from jobs where driver=p.id) and not exists(select 1 from bills where driver=p.id or creator=p.id) and not exists(select 1 from audit where actor=p.id) and not exists(select 1 from requests where actor=p.id) and not exists(select 1 from oauth where person=p.id) returning id", p.id);
+      break;
     case "reset":
     case "toggle":
       rows =
         op === "reset"
           ? await q(
-              "update people set password_hash=crypt($2,gen_salt('bf',12)) where id=$1 and role='driver' and code not like 'TEMP:%' returning id",
+              "update people set password_hash=crypt($2,gen_salt('bf',12)), code=case when code like 'TEMP:%' then 'TEMP-'||upper(replace(id::text,'-','')) else code end where id=$1 and role='driver' returning id",
               p.id,
               p.password,
             )
