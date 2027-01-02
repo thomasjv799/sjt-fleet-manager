@@ -92,6 +92,10 @@ test("imported cars allow explicit packages but never invent a distance rate", (
   const trip = { km100: 0, flat: 15000, batta: 0, toll: 0 };
   assert.equal(price(trip, null).fare, 15000);
   assert.throws(() => price({...trip, km100: 200, flat: 0}, null));
+  assert.equal(price({...trip,km100:200,flat:0,tripRate:1800},null).fare,3600);
+  assert.throws(()=>price({...trip,km100:200,flat:0,tripRate:1800},2000));
+  assert.throws(()=>price({...trip,tripRate:1800},null));
+
 });
 
 test("driver cannot edit another driver's bill or change protected fields", async () => {
