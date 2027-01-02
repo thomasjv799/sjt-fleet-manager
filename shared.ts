@@ -66,10 +66,11 @@ export const operations = {
       })
       .optional(),
   }),
-  temporary: z.strictObject({ name: text }),
+  temporary: z.strictObject({ name: text, code: z.string().regex(/^TEMP-[A-Z0-9_-]{1,35}$/), password: z.string().min(12).max(64).regex(/^[ -~]+$/) }),
+  deleteTemporary: z.strictObject({ id }),
   driver: z.strictObject({
     name: text,
-    code: z.string().regex(/^[A-Z0-9_-]{2,40}$/),
+    code: z.string().regex(/^[A-Z0-9_-]{2,40}$/).refine(s => !s.startsWith("TEMP-")),
     password: z
       .string()
       .min(12)
