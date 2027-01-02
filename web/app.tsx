@@ -14,6 +14,7 @@ import {
   Sun,
   X,
   CalendarClock,
+  Menu,
 } from "lucide-react";
 import {
   today,
@@ -93,6 +94,7 @@ function App() {
   const [d, set] = useState<Data>(),
     [err, error] = useState(""),
     [tab, go] = useState(0),
+    [mobileMenu, setMobileMenu] = useState(false),
     [dialog, show] = useState(""),
     [r, pick] = useState<Row>({}),
     [selected, selectCar] = useState(""),
@@ -317,6 +319,7 @@ function App() {
       </main>
     );
   const nav = (n: number) => {
+    setMobileMenu(false);
     go(n);
     selectCar("");
     notify("");
@@ -823,7 +826,7 @@ function App() {
     <div className={dark ? "shell dark" : "shell"}>
       <aside>
         {brand}
-        <nav>
+        <nav className="desktopNavigation" aria-label="Main navigation">
           {navItems.map((i) => {
             const Icon = icons[i];
             return (
@@ -840,6 +843,22 @@ function App() {
             );
           })}
         </nav>
+        <div className="mobileNavigation">
+          <nav aria-label="Mobile navigation" className="mobileDock">
+            {(admin ? [0, 4, 2, 7] : [0, 2, 3, 7]).map(i => {
+              const Icon = icons[i];
+              return <button key={i} className={i === tab ? "current" : ""} aria-current={i === tab ? "page" : undefined} onClick={() => {setMobileMenu(false); i === 2 ? open("bill") : nav(i);}}><Icon size={21}/><span>{i===0?"Home":!admin&&i===3?"My bills":tabs[i]}</span></button>;
+            })}
+            {admin && <button aria-expanded={mobileMenu} aria-controls="mobileMore" className={mobileMenu || ![0,4,2,7].includes(tab) ? "current" : ""} onClick={()=>setMobileMenu(!mobileMenu)}><Menu size={21}/><span>More</span></button>}
+          </nav>
+          {admin && mobileMenu && <>
+            <button className="mobileScrim" aria-label="Close navigation menu" onClick={()=>setMobileMenu(false)}/>
+            <div className="mobileMore" id="mobileMore">
+              <div className="split"><h2>More</h2><button aria-label="Close menu" onClick={()=>setMobileMenu(false)}><X size={20}/></button></div>
+              <div className="mobileMoreGrid">{[6,5,3,1,8].map(i=>{const Icon=icons[i];return <button key={i} className={tab===i?"current":""} aria-current={tab===i?"page":undefined} onClick={()=>nav(i)}><Icon size={22}/><span>{tabs[i]}</span>{i===5&&urgent.length>0&&<small>{urgent.length} due</small>}</button>;})}</div>
+            </div>
+          </>}
+        </div>
         <small>
           {actor.name} · {actor.role}
         </small>
@@ -896,9 +915,7 @@ function App() {
                     <h2>Daily activity</h2>
                     <p>{queue.length} bills awaiting approval</p>
                     <p>{jobs.length} upcoming trips</p>
-                    <button onClick={() => open("bill")}>+ Add bill</button>{" "}
-                    <button onClick={() => nav(6)}>Manage drivers</button>{" "}
-                    <button onClick={() => nav(8)}>Activity log</button>
+                    <div className="dailyActions"><button onClick={() => open("bill")}>+ Add bill</button><button onClick={() => nav(6)}>Manage drivers</button><button onClick={() => nav(8)}>Activity log</button></div>
                   </section>
                 </div>
                 {table("Pending approvals", queue)}
