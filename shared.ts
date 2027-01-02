@@ -32,6 +32,7 @@ export const bill = z.strictObject({
   date,
   km100: amount,
   flat: amount,
+  tripRate: amount.positive().optional(),
   batta: amount,
   toll: amount,
   diesel: amount,
@@ -139,7 +140,8 @@ export type Data = {
   audit?: Row[];
 };
 export function price(b: z.infer<typeof bill>, rate: number | null) {
-  rate ??= 0;
+  if (b.tripRate !== undefined && (b.flat || (rate != null && rate > 0))) throw Error("fare");
+  rate = rate || b.tripRate || 0;
   if (
     (!b.flat && (!Number.isSafeInteger(rate) || rate <= 0)) ||
     !!b.km100 === !!b.flat
