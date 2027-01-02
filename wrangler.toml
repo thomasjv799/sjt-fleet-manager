@@ -8,3 +8,7 @@ preview_urls = false
 directory = "./dist"
 [triggers]
 crons = ["30 2 * * *"]
+
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "213d087fda2d41b8be5623efbd1f8861"
