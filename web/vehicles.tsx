@@ -221,19 +221,14 @@ export function VehiclePage({
       <section>
         <h2>Documents</h2>
         {info && <small>Renewals and snoozes also update PitStop.</small>}
+        <div className="dataGrid vehicleDocGrid columnNames" aria-hidden="true"><span>Document</span><span>Valid until</span><span>Status</span><span>Actions</span></div>
         {kinds.map((kind) => {
           const doc = docs.find((d) => own(d) && d.kind === kind);
           return (
-            <div className="row" key={kind}>
-              <div>
-                <b>{kind}</b>
-                <small>
-                  {doc
-                    ? "Valid until " + dateLabel(doc.expiry)
-                    : "No date recorded"}
-                </small>
-              </div>
-              {doc && (
+            <div className="row dataGrid vehicleDocGrid" key={kind}>
+              <div><span className="mobileLabel">Document</span><b>{kind}</b></div>
+              <div><span className="mobileLabel">Valid until</span>{doc ? dateLabel(doc.expiry) : "Not recorded"}</div>
+              <div><span className="mobileLabel">Status</span>{doc ? (
                 <span
                   className={
                     "badge " +
@@ -250,7 +245,7 @@ export function VehiclePage({
                       ? "Due soon"
                       : "Current"}
                 </span>
-              )}
+              ) : <span className="fleetMuted">Missing</span>}</div>
               <div className="actions">
                 <button
                   onClick={() =>
@@ -282,24 +277,14 @@ export function VehiclePage({
           </button>
         </div>
         {!expenses.length && <p>No expenses recorded for this vehicle.</p>}
-        {expenses.map((x) => (
-          <div className="row" key={x.id}>
-            <span>
-              {x.description.replaceAll("_", " ")}
-              <small>{dateLabel(x.date)}</small>
-            </span>
-            <b>{money(x.amount)}</b>
-          </div>
-        ))}
+        {!!expenses.length && <div className="dataGrid vehicleExpenseGrid columnNames" aria-hidden="true"><span>Description</span><span>Date</span><span>Amount</span></div>}
+        {expenses.map(x => <div className="row dataGrid vehicleExpenseGrid" key={x.id}><div><span className="mobileLabel">Description</span>{x.description.replaceAll("_"," ")}</div><div><span className="mobileLabel">Date</span>{dateLabel(x.date)}</div><b><span className="mobileLabel">Amount</span>{money(x.amount)}</b></div>)}
       </section>
       <section>
         <h2>Renewal history</h2>
         {!past.length && <p>No renewals recorded in Fleet yet.</p>}
-        {past.map((x) => (
-          <p key={x.id}>
-            {x.kind} · Valid until {dateLabel(x.expiry)}
-          </p>
-        ))}
+        {!!past.length && <div className="dataGrid vehicleRenewalGrid columnNames" aria-hidden="true"><span>Document</span><span>Valid until</span></div>}
+        {past.map(x => <div className="row dataGrid vehicleRenewalGrid" key={x.id}><div><span className="mobileLabel">Document</span>{x.kind}</div><div><span className="mobileLabel">Valid until</span>{dateLabel(x.expiry)}</div></div>)}
       </section>
     </>
   );
