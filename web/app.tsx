@@ -38,7 +38,7 @@ import "./style.css";
 import "./glass.css";
 import "./login.css";
 const mock = import.meta.env.MODE === "demo";
-let token = "",
+let signedIn = false,
   demoRole = "admin";
 async function api(path: string, body?: Row, key = crypto.randomUUID()) {
   if (mock) return (await import("./demo")).demo(path, body, demoRole);
@@ -46,14 +46,14 @@ async function api(path: string, body?: Row, key = crypto.randomUUID()) {
     method: body ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
-      Authorization: "Bearer " + token,
       "Idempotency-Key": key,
     },
+    credentials: "same-origin",
     body: body && JSON.stringify(body),
   });
   const result = await res.json();
-  if (res.status === 401 && token) location.reload();
-  if (!res.ok) throw Error(result.error);
+  if (res.status === 401 && signedIn) { signedIn = false; location.reload(); }
+  if (!res.ok) throw Object.assign(Error(result.error), { status: res.status });
   return result;
 }
 const isTemporary = (code: string) => /^TEMP[:-]/.test(code);
@@ -93,6 +93,7 @@ function FleetLogo(props: React.SVGProps<SVGSVGElement>) {
 function App() {
   const [d, set] = useState<Data>(),
     [err, error] = useState(""),
+    [restoring, setRestoring] = useState(!mock),
     [tab, go] = useState(0),
     [mobileMenu, setMobileMenu] = useState(false),
     [dialog, show] = useState(""),
@@ -113,7 +114,7 @@ function App() {
   const refresh = async () => {
     const n = ++seq.current;
     const result = await api("data");
-    if (n === seq.current) set(result);
+    if (n === seq.current) { signedIn = !mock; set(result); }
   };
   async function run(fn: () => Promise<void>) {
     if (busy) return;
@@ -129,7 +130,7 @@ function App() {
   }
   async function login(b: Row) {
     await run(async () => {
-      if (!mock) token = (await api("login", b)).token;
+      if (!mock) await api("login", b);
       else demoRole = b.role;
       await refresh();
     });
@@ -139,7 +140,11 @@ function App() {
       void login({ role: "admin" });
       return;
     }
-    if (mock || d) return;
+    if (mock) return;
+    refresh().catch((e) => { if (e.status !== 401) error("Could not restore your session. Please retry."); }).finally(() => setRestoring(false));
+  }, []);
+  useEffect(() => {
+    if (mock || restoring || d) return;
     api("config")
       .then(({ client }) => {
         const script = document.createElement("script");
@@ -158,7 +163,7 @@ function App() {
         document.head.append(script);
       })
       .catch(() => error("Cannot reach the sign-in service."));
-  }, []);
+  }, [restoring]);
   useEffect(() => {
     if (!d || dialog || mock) return;
     const timer = setInterval(() => {
@@ -204,6 +209,7 @@ function App() {
     const timer = setTimeout(() => notify(""), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
+  if (restoring && !d) return <main className="login"><section role="status"><h2>Restoring your session…</h2><p>Checking your secure sign-in.</p></section></main>;
   if (!d)
     return (
       <main className="login fleet-login">
@@ -369,7 +375,7 @@ function App() {
     error("");
     key.current = crypto.randomUUID();
     vehicle(x.vehicle || selectV[0]?.id || "");
-    fixed(op === "edit" && !x.km100);
+    fixed(op === "edit" && !x.km100 || op === "bill" && !(vehicles.find(c => c.id === (x.vehicle || selectV[0]?.id))?.rate));
     distance(x.km100 ? String(x.km100 / 100) : "");
     estimate(x.gross || 0);
   };
@@ -431,9 +437,9 @@ function App() {
       <select
         name={n}
         required
-        defaultValue={r[n]}
+        defaultValue={n === "vehicle" ? vid : r[n]}
         onChange={(e) => {
-          if (n === "vehicle") vehicle(e.target.value);
+          if (n === "vehicle") { vehicle(e.target.value); if (isBill) fixed(!(vehicles.find(c => c.id === e.target.value)?.rate) && !(dialog === "edit" && e.target.value === r.vehicle && r.rate)); }
         }}
       >
         {values.map(([k, s]) => (
@@ -461,7 +467,7 @@ function App() {
                 Number(f.get("km")) *
                   (dialog === "edit" && car?.id === r.vehicle && r.rate
                     ? r.rate
-                    : car?.rate || 0),
+                    : car?.rate || Number(f.get("tripRate")) * 100 || 0),
             ) +
               Math.round(Number(f.get("batta")) * 100) +
               Math.round(Number(f.get("toll")) * 100),
@@ -471,7 +477,7 @@ function App() {
       onSubmit={(e) => {
         e.preventDefault();
         const b: Row = Object.fromEntries(new FormData(e.currentTarget));
-        for (const k of ["rate", "batta", "flat", "toll", "diesel", "amount"])
+        for (const k of ["rate", "tripRate", "batta", "flat", "toll", "diesel", "amount"])
           if (k in b) b[k] = Math.round(Number(b[k]) * 100);
         if (["reset", "snooze", "rates", "edit"].includes(dialog)) b.id = r.id;
         if (["driver", "temporary", "reset"].includes(dialog)) {
@@ -561,28 +567,17 @@ function App() {
           <label>
             <input
               type="checkbox"
-              checked={flat || needsRate}
-              disabled={needsRate}
+              checked={flat}
               onChange={(e) => fixed(e.target.checked)}
             />{" "}
             Fixed package
           </label>
-          {needsRate && (
-            <small>
-              Set a kilometre rate in Fleet to use distance billing.
-            </small>
-          )}
-          {flat || needsRate ? (
+          {!flat && needsRate && <label>Rate per kilometre (₹)<input name="tripRate" type="number" required min=".01" step=".01" placeholder="Enter trip rate"/><small>No default rate is set for this vehicle. This rate applies only to this bill.</small></label>}
+          {flat ? (
             amt("flat", "Package fare", r.fare)
           ) : (
             <label>
-              Distance (km) ·{" "}
-              {money(
-                dialog === "edit" && vid === r.vehicle && r.rate
-                  ? r.rate
-                  : v?.rate || 0,
-              )}
-              /km
+              Distance (km) {!needsRate && <>· {money(dialog === "edit" && vid === r.vehicle && r.rate ? r.rate : v?.rate || 0)}/km</>}
               <input
                 name="km"
                 required
@@ -890,9 +885,9 @@ function App() {
               onClick={async () => {
                 try {
                   if (!mock) await api("action/logout", {});
-                } finally {
+                  signedIn = false;
                   location.replace("/");
-                }
+                } catch (e: any) { error(e.message || "Sign out failed. Please retry."); }
               }}
             >
               <LogOut size={18} /> Sign out
