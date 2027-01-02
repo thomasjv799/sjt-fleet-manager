@@ -25,7 +25,14 @@ test('design controls select three styles and both viewport presets without chan
  }
  const sections=[...root.querySelectorAll('main section h2')].map(x=>x.textContent)
  assert.ok(sections.findIndex(t=>t.startsWith('Fleet documents'))>sections.indexOf('Upcoming trips'))
- root.querySelector('nav button:last-child').click();await tick()
+ const navButton=(label)=>[...root.querySelectorAll('nav button')].find(b=>b.textContent.trim().startsWith(label))
+ assert.ok(navButton('Drivers'))
+ navButton('Drivers').click();await tick()
+ assert.equal(root.querySelector('header h1').textContent,'Drivers')
+ assert.ok([...root.querySelectorAll('main button')].some(b=>b.textContent.includes('Create driver account')))
+ assert.equal(root.querySelector('button[aria-label="Sign out"]').textContent.trim(),'Sign out')
+ assert.ok(navButton('PitStop'))
+ navButton('PitStop').click();await tick()
  assert.equal(root.querySelector('header h1').textContent,'PitStop')
  }finally{app.window.close();outer.window.close()}
 })
