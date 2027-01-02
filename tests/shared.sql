@@ -51,6 +51,7 @@ reset role;
 alter table public.vehicles add column manufacturer text, add column emission_norms text,
  add column state text, add column owner_name text, add column insurance_policy_no text, add column permit_no text;
 \ir ../db/005-pitstop-edit.sql
+grant execute on function sjt.snooze_document(uuid,date), sjt.renew_document(uuid,text,date) to sjt_runtime;
 set role sjt_runtime;
 do $$
 declare linked uuid;
