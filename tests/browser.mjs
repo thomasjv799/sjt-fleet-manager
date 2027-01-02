@@ -39,6 +39,10 @@ for (const [engine, width] of [
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    await p.getByLabel("Email me about document expiries").check();
+    await p.getByLabel("When to send").selectOption("3");
+    await p.getByRole("button", { name: "Save reminders" }).click();
+    await p.getByText("Reminders on", { exact: true }).waitFor();
     await p.getByRole("button", { name: "All vehicles" }).click();
     await p.getByText("Renew", { exact: true }).first().click();
     await p.locator("[name=expiry]").fill("2031-01-01");

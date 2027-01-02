@@ -64,3 +64,9 @@ List tools reject outputs above 200 records. The web snapshot rejects more than 
 ## Current boundaries
 
 This release covers shared vehicles, rates, driver credentials, assignment, trip submission, approval, edit, rejection, void, reports, printing, expenses, document dates, snoozes, renewal history and Discord reminders. The old Telegram agent, multi-channel notification preferences, direct PDF attachment sharing, advanced export presets, PDF template parity and full legacy backup UI have not been ported. Browser printing can save a PDF. Web Share sends a text summary when available. [Shared Supabase setup](docs/shared.md) keeps PitStop as the source for linked compliance dates. The first self-hosted configuration still uses Google via Firebase. Keycloak is a future adapter.
+
+### Optional document email
+
+Apply `db/006-email.sql` once after the fleet schema. As database owner, insert one row in `sjt.mail_config(sender,recipient)` with a verified sender address and the administrator's inbox. Set `RESEND_API_KEY` as a Worker secret or private server environment variable using a sending-only key restricted to the sender domain. Keep credentials out of Terraform state and browser builds.
+
+In PitStop, open a vehicle and save its email preferences. Each vehicle starts off. The scheduled handler (or daily `npm start -- --remind` at 08:00 Asia/Kolkata for self-hosting) groups eligible documents into one message. Archived vehicles, paused documents and missed dates are skipped. Receipts suppress repeated advance and expiry notices per document and expiry. Provider acceptance does not confirm inbox delivery.

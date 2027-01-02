@@ -304,3 +304,84 @@ export function VehiclePage({
     </>
   );
 }
+export function Alerts({
+  car,
+  mail,
+  busy,
+  save,
+}: {
+  car: Row;
+  mail?: import("../shared.ts").Data["mail"];
+  busy: boolean;
+  save: (op: string, b: Row) => void;
+}) {
+  const pref = mail?.preferences.find((p) => p.id === car.id);
+  const [enabled, toggle] = React.useState<boolean>(pref?.enabled ?? false);
+  const [lead, setLead] = React.useState<number>(pref?.lead ?? 7);
+  const dirty =
+    enabled !== (pref?.enabled ?? false) || lead !== (pref?.lead ?? 7);
+  return (
+    <section style={{ overflowWrap: "anywhere" }}>
+      <h3>Email reminders</h3>
+      {mail ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            save("email", { id: car.id, enabled, lead });
+          }}
+        >
+          <label>
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => toggle(e.target.checked)}
+            />
+            Email me about document expiries
+          </label>
+          <span>Recipient · {mail.recipient}</span>
+          {enabled && (
+            <>
+              <label>
+                When to send
+                <select
+                  value={lead}
+                  onChange={(e) => setLead(Number(e.target.value))}
+                >
+                  {[0, 1, 3, 7, 14, 30].map((n) => (
+                    <option key={n} value={n}>
+                      {n
+                        ? n +
+                          " day" +
+                          (n === 1 ? "" : "s") +
+                          " before and on expiry"
+                        : "On expiry only"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small>
+                8 AM IST · One daily summary for all selected vehicles. Snoozed
+                documents are skipped.
+              </small>
+              <details>
+                <summary>Preview email</summary>
+                <p>SJT Fleet · Document reminders</p>
+                <p>{car.registration} · Insurance · Due today (example)</p>
+              </details>
+            </>
+          )}
+          <button disabled={busy || !dirty}>Save reminders</button>
+          <small role="status">
+            {dirty
+              ? "Unsaved changes"
+              : enabled
+                ? "Reminders on"
+                : "Reminders off"}
+          </small>
+        </form>
+      ) : (
+        <p>Reminders are off. Resend setup is incomplete.</p>
+      )}
+    </section>
+  );
+}

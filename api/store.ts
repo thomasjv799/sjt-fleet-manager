@@ -145,6 +145,14 @@ export async function change(
     return;
   let rows: Row[] = [];
   switch (op) {
+    case "email":
+      rows = await q(
+        "insert into mail_preferences(vehicle,enabled,lead_days) select id,$2,$3 from vehicles where id=$1 and active and exists(select from mail_config) on conflict(vehicle) do update set enabled=excluded.enabled,lead_days=excluded.lead_days returning vehicle as id",
+        p.id,
+        p.enabled,
+        p.lead,
+      );
+      break;
     case "profile": {
       const d = p.details;
       const [car] = await q(

@@ -33,6 +33,7 @@ const day = (i: number) =>
   new Date(Date.parse(today()) + i * 86400000).toISOString().slice(0, 10);
 const data: Data = {
   actor: admin,
+  mail: { recipient: "admin@example.invalid", preferences: [] },
   vehicles,
   drivers,
   history: [],
@@ -88,6 +89,7 @@ export function demo(path: string, b: Row = {}, role = "admin") {
         : {
             ...data,
             actor: a,
+            mail: undefined,
             drivers: [],
             expenses: [],
             history: [],
@@ -100,7 +102,12 @@ export function demo(path: string, b: Row = {}, role = "admin") {
   const p: Row = operations[op].parse(b),
     row = { id: id(), ...p };
   const find = (list: Row[]) => list.find((x) => x.id === p.id)!;
-  if (op === "profile") find(vehicles).model = p.nickname;
+  if (op === "email")
+    data.mail!.preferences = [
+      p,
+      ...data.mail!.preferences.filter((v) => v.id !== p.id),
+    ];
+  else if (op === "profile") find(vehicles).model = p.nickname;
   else if (op === "bill" || op === "edit") {
     const x = {
       ...row,

@@ -23,7 +23,13 @@ import {
   type Data,
   type Row,
 } from "../shared.ts";
-import { Garage, VehiclePage, VehicleFields, dateLabel } from "./vehicles";
+import {
+  Alerts,
+  Garage,
+  VehiclePage,
+  VehicleFields,
+  dateLabel,
+} from "./vehicles";
 import "./style.css";
 import "./glass.css";
 const mock = import.meta.env.MODE === "demo";
@@ -986,7 +992,15 @@ function App() {
             history={d.history}
             open={open}
             back={() => detail("")}
-          />
+          >
+            <Alerts
+              key={currentCar.id}
+              car={currentCar}
+              mail={d.mail}
+              busy={busy}
+              save={save}
+            />
+          </VehiclePage>
         )}
         {admin && tab === 5 && !currentCar && (
           <>

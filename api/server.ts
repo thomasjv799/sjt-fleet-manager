@@ -1,3 +1,4 @@
+import { digest } from "./mail.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -18,6 +19,7 @@ type Env = {
   ORIGIN: string;
   MCP_CLIENT: string;
   MCP_REDIRECT: string;
+  RESEND_API_KEY?: string;
   REMINDER_WEBHOOK: string;
 };
 export function databaseUrl(env: Pick<Env, "HYPERDRIVE" | "DATABASE_URL">) {
@@ -274,9 +276,28 @@ app.post("/api/login", async (c) => {
 const bearer = (h?: string) => (h?.startsWith("Bearer ") ? h.slice(7) : "");
 app.get("/api/data", async (c) =>
   c.json(
-    await database(databaseUrl(c.env), async (q) =>
-      snapshot(q, await actor(q, bearer(c.req.header("Authorization")))),
-    ),
+    await database(databaseUrl(c.env), async (q) => {
+      const a = await actor(q, bearer(c.req.header("Authorization")));
+      const data = await snapshot(q, a);
+      if (
+        c.env.RESEND_API_KEY &&
+        a.role === "admin" &&
+        a.provider === "google.com"
+      ) {
+        const [config] = await q("select recipient from mail_config");
+        if (config)
+          return {
+            ...data,
+            mail: {
+              recipient: config.recipient,
+              preferences: await q(
+                "select vehicle as id,enabled,lead_days as lead from mail_preferences",
+              ),
+            },
+          };
+      }
+      return data;
+    }),
   ),
 );
 app.post("/api/action/:op", async (c) => {
@@ -284,6 +305,7 @@ app.post("/api/action/:op", async (c) => {
     op = c.req.param("op");
   return database(databaseUrl(c.env), async (q) => {
     const a = await actor(q, token);
+    if (op === "email" && !c.env.RESEND_API_KEY) throw Error("conflict");
     if (op === "logout")
       await q("delete from sessions where token=$1", await hash(token));
     else
@@ -389,6 +411,8 @@ app.post("/mcp", async (c) =>
 export default {
   fetch: app.fetch,
   scheduled: async (_: unknown, env: Env) => {
+    if (env.RESEND_API_KEY)
+      await database(databaseUrl(env), (q) => digest(q, env.RESEND_API_KEY!));
     if (!env.REMINDER_WEBHOOK) return;
     return database(databaseUrl(env), (q) =>
       reminders(q, env.REMINDER_WEBHOOK),

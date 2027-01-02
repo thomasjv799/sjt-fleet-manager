@@ -66,3 +66,10 @@ begin
  if not exists(select 1 from fleet_documents where expiry='2032-01-01') then raise exception 'date edit failed'; end if;
 end $$;
 reset role;
+\ir ../db/006-email.sql
+set role sjt_runtime;
+insert into mail_preferences(vehicle) select id from vehicles where active;
+do $$ begin
+ if exists(select from mail_preferences where enabled) then raise exception 'must opt in'; end if;
+end $$;
+reset role;

@@ -39,6 +39,11 @@ export const bill = z.strictObject({
 });
 const optionalField = z.string().trim().max(160);
 export const operations = {
+  email: z.strictObject({
+    id,
+    enabled: z.boolean(),
+    lead: z.literal([0, 1, 3, 7, 14, 30]),
+  }),
   profile: z.strictObject({
     id,
     nickname: text,
@@ -119,6 +124,7 @@ export type Actor = {
 };
 export type Row = Record<string, any>;
 export type Data = {
+  mail?: { recipient: string; preferences: Row[] };
   actor: Actor;
   vehicles: Row[];
   drivers: Row[];
