@@ -22,3 +22,29 @@ begin
  update public.vehicles set status='ARCHIVED';
  if exists(select from fleet_documents) then raise exception 'archive mismatch'; end if;
 end $$;
+
+-- Test the restricted runtime against linked and excluded PitStop records.
+alter table public.vehicles add column nickname text, add column model text,
+ add column fuel_type text, add column vehicle_class text, add column registration_date date,
+ add column rto text, add column insurance_company text, add column permit_type text;
+update public.vehicles set status='ACTIVE',nickname='Linked car';
+insert into public.vehicles(id,registration_number,status,nickname) values(8,'OTHER','ACTIVE','Private');
+insert into public.vehicle_costs values(2,8,'insurance_valid_until',10,'2027-01-01');
+alter table public.vehicles enable row level security;
+alter table public.vehicle_costs enable row level security;
+alter table public.reminder_snooze enable row level security;
+create role sjt_runtime nologin;
+grant usage on schema sjt to sjt_runtime;
+grant select on all tables in schema sjt to sjt_runtime;
+grant select(id,registration_number,status,insurance_valid_until,pucc_valid_until,fitness_valid_until,mv_tax_valid_until,permit_valid_until) on public.vehicles to sjt_runtime;
+grant select on public.vehicle_costs,public.reminder_snooze to sjt_runtime;
+\ir ../db/004-fleet-read.sql
+set role sjt_runtime;
+do $$
+begin
+ if (select count(id) from public.vehicles)<>1 or (select count(*) from fleet_documents)<>2
+ or (select count(*) from fleet_expenses)<>1
+ or (select count(*) from fleet_vehicles where pitstop->>'nickname'='Linked car')<>1
+ then raise exception 'linked-only access failed'; end if;
+end $$;
+reset role;

@@ -86,3 +86,8 @@ test("cross-origin browser calls blocked before database", async () => {
   );
   assert.equal(res.status, 403);
 });
+test("imported cars allow explicit packages but never invent a distance rate", () => {
+  const trip = { km100: 0, flat: 15000, batta: 0, toll: 0 };
+  assert.equal(price(trip, null).fare, 15000);
+  assert.throws(() => price({...trip, km100: 200, flat: 0}, null));
+});

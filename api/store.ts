@@ -79,9 +79,8 @@ export async function snapshot(q: Query, actor: Actor) {
     bills,
     jobs,
     vehicles: await q(
-      "select * from vehicles " +
-        (admin ? "" : "where active ") +
-        "order by registration",
+      admin ? "select * from fleet_vehicles order by registration"
+        : "select * from vehicles where active order by registration",
     ),
     drivers: admin
       ? await q(

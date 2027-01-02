@@ -105,8 +105,9 @@ export type Data = {
   expenses: Row[];
   history: Row[];
 };
-export function price(b: z.infer<typeof bill>, rate: number) {
-  if (!Number.isSafeInteger(rate) || rate <= 0 || !!b.km100 === !!b.flat)
+export function price(b: z.infer<typeof bill>, rate: number | null) {
+  rate ??= 0;
+  if ((!b.flat && (!Number.isSafeInteger(rate) || rate <= 0)) || !!b.km100 === !!b.flat)
     throw Error("fare");
   const fare = b.flat || Math.round((b.km100 * rate) / 100);
   const gross = fare + b.batta + b.toll;

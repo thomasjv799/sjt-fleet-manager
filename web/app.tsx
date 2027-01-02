@@ -237,6 +237,8 @@ function App() {
     vehicles.find((x) => x.id === id)?.registration || "—";
   const selectV = vehicles.filter((x) => x.active);
   const v = vehicles.find((x) => x.id === vid);
+  const needsRate = v?.rate == null && !(dialog === "edit" && vid === r.vehicle && r.rate);
+  const localVehicles = selectV.filter(x => !x.pitstop);
   const docs = documents
     .filter((x) => selectV.some((v) => v.id === x.vehicle))
     .sort((a, b) => a.expiry.localeCompare(b.expiry));
@@ -399,7 +401,7 @@ function App() {
         choice(
           "vehicle",
           "Vehicle",
-          selectV.map((x) => [x.id, x.registration + " · " + x.model]),
+          (dialog === "renew" ? localVehicles : selectV).map((x) => [x.id, x.registration + " · " + x.model]),
         )}
       {(isBill || dialog === "assign") && (
         <>
@@ -427,12 +429,13 @@ function App() {
           <label>
             <input
               type="checkbox"
-              checked={flat}
+              checked={flat || needsRate} disabled={needsRate}
               onChange={(e) => fixed(e.target.checked)}
             />{" "}
             Fixed package
           </label>
-          {flat ? (
+          {needsRate && <small>Set a kilometre rate in Fleet to use distance billing.</small>}
+          {flat || needsRate ? (
             amt("flat", "Package fare", r.fare)
           ) : (
             <label>
@@ -596,10 +599,11 @@ function App() {
             days(x.expiry) < 0 ? "red" : days(x.expiry) > 7 ? "green" : "",
           )}
           <div className="actions">
+            {vehicles.find(car => car.id === x.vehicle)?.pitstop ? <small>Managed in PitStop</small> : <>
             <button onClick={() => open("renew", x)}>Renew</button>
             <button onClick={() => open("snooze", x)}>
               {x.until > today() ? "Paused to " + x.until : "Snooze"}
-            </button>
+            </button></>}
           </div>
         </div>
       ))}
@@ -802,7 +806,12 @@ function App() {
                 <div className="row" key={x.id}>
                   <b>{x.registration}</b>
                   {x.model}
-                  <span>{money(x.rate)}/km</span>
+                  <span>{x.rate == null ? "Rate not set" : money(x.rate) + "/km"}</span>
+                  {x.pitstop && <details>
+                    <summary>PitStop details</summary>
+                    {Object.entries(x.pitstop).map(([key, value]) =>
+                      value ? <p key={key}>{key[0].toUpperCase()+key.slice(1)} · {String(value)}</p> : null)}
+                  </details>}
                   <div className="actions">
                     <button onClick={() => open("rates", x)}>Rates</button>
                     {action("archive", x, x.active ? "Archive" : "Restore")}
@@ -834,12 +843,12 @@ function App() {
           <>
             {find}
             <div className="actions">
-              <button onClick={() => open("renew")}>Add document</button>
+              {localVehicles.length > 0 && <button onClick={() => open("renew")}>Add document</button>}
               <button onClick={() => open("expense")}>Add expense</button>
             </div>
             {docRows(
               docs.filter((x) =>
-                (reg(x.vehicle) + x.kind)
+                (reg(x.vehicle) + x.kind + (vehicles.find(car => car.id === x.vehicle)?.model ?? ""))
                   .toLowerCase()
                   .includes(search.toLowerCase()),
               ),

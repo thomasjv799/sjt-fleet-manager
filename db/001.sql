@@ -22,6 +22,7 @@ create table audit(id bigint generated always as identity primary key,actor uuid
 create table requests(actor uuid references people,request uuid,primary key(actor,request));
 create table reminders(document uuid references documents,expiry date,offset_days int,sent timestamptz default now(),primary key(document,expiry,offset_days));
 create table oauth(code text primary key,person uuid references people not null,challenge text not null,client text not null,redirect text not null,expires timestamptz not null);
+create view fleet_vehicles with (security_invoker=true) as select v.*,null::jsonb as pitstop from vehicles v;
 create view fleet_documents with (security_invoker=true) as select id,vehicle,kind,expiry,until from documents;
 create view fleet_expenses with (security_invoker=true) as select id,vehicle,date,description,amount::bigint as amount from expenses;
 create function local_renew(v uuid,k text,d date) returns uuid language sql set search_path=sjt,pg_catalog as $$
