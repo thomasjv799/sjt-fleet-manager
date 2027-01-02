@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   today,
+  paymentMethods,
   kinds,
   days,
   money,
@@ -551,8 +552,8 @@ function App() {
           {amt("diesel", "Diesel")}
           {choice(
             "payment",
-            "Payment",
-            ["Direct to Owner", "Cash", "Google Pay"].map((x) => [x, x]),
+            "Payment method (record only)",
+            paymentMethods.map((x) => [x, x]),
           )}
           <h3>Customer total · {money(total)}</h3>
         </>
