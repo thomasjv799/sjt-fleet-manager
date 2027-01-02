@@ -100,7 +100,8 @@ export function demo(path: string, b: Row = {}, role = "admin") {
   const p: Row = operations[op].parse(b),
     row = { id: id(), ...p };
   const find = (list: Row[]) => list.find((x) => x.id === p.id)!;
-  if (op === "bill" || op === "edit") {
+  if (op === "profile") find(vehicles).model = p.nickname;
+  else if (op === "bill" || op === "edit") {
     const x = {
       ...row,
       ...price(p as any, vehicles.find((v) => v.id === p.vehicle)!.rate),
