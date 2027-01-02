@@ -32,6 +32,7 @@ import {
   VehicleFields,
   dateLabel,
 } from "./vehicles";
+import { ActivityLog } from "./activity";
 import "./style.css";
 import "./glass.css";
 import "./login.css";
@@ -1039,17 +1040,7 @@ function App() {
             </section>
           </>
         )}
-        {admin && tab === 8 && (
-          <section><h2>Activity log</h2><p>Latest 500 events. Bill edits and deletions include original and updated values.</p>
-          <div className="dataGrid auditGrid columnNames" aria-hidden="true"><span>Actor / action</span><span>Date and time</span><span>Record ID</span><span>Details</span></div>
-          {(d.audit || []).map(x => {
-            let detail: Row | undefined;
-            try { if (x.target?.startsWith("{")) detail=JSON.parse(x.target); } catch {}
-            return <div className="row dataGrid auditGrid" key={x.id}><div><span className="mobileLabel">Actor / action</span><b>{x.actor}</b><small>{x.action}</small></div><div><span className="mobileLabel">Date and time</span>{new Date(x.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}</div><div><span className="mobileLabel">Record ID</span>{detail?.id || x.target || "—"}</div>
-              {detail ? <details><summary>View changes</summary><div>{Object.keys({...detail.before,...detail.after}).filter(k => JSON.stringify(detail.before?.[k]) !== JSON.stringify(detail.after?.[k])).map(k => <p key={k}><b>{k}</b>: {String(detail.before?.[k] ?? "—")} → {String(detail.after?.[k] ?? "—")}</p>)}</div></details> : <span>—</span>}
-            </div>;
-          })}{!d.audit?.length && <p>No activity yet.</p>}</section>
-        )}
+        {admin && tab === 8 && <ActivityLog events={d.audit || []} data={d} />}
         {tab === 7 && (
           <>
             {admin && <button onClick={() => open("assign")}>+ Assign trip</button>}
