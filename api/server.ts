@@ -1,5 +1,6 @@
 import { digest } from "./mail.ts";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import {
@@ -31,6 +32,8 @@ export function databaseUrl(env: Pick<Env, "HYPERDRIVE" | "DATABASE_URL">) {
   return url;
 }
 const app = new Hono<{ Bindings: Env }>();
+const sessionCookie = "__Host-sjt_session";
+const cookieOptions = { path: "/", secure: true, httpOnly: true, sameSite: "Strict" as const };
 const random = () =>
   crypto.randomUUID().replaceAll("-", "") +
   crypto.randomUUID().replaceAll("-", "");
@@ -157,6 +160,7 @@ app.onError((err, c) => {
       503,
     );
   if (err.message === "auth") {
+    if (c.req.path.startsWith("/api/") && c.req.path !== "/api/login") deleteCookie(c, sessionCookie, cookieOptions);
     if (c.req.path === "/mcp")
       c.header(
         "WWW-Authenticate",
@@ -271,13 +275,15 @@ app.post("/api/login", async (c) => {
     return session(q, p.id, uid ? "google.com" : "password");
   });
   if (!token) throw Error("auth");
+  setCookie(c, sessionCookie, token, { ...cookieOptions, maxAge: 8 * 60 * 60 });
   return c.json({ token });
 });
 const bearer = (h?: string) => (h?.startsWith("Bearer ") ? h.slice(7) : "");
+const browserToken = (c: Context<{ Bindings: Env }>) => bearer(c.req.header("Authorization")) || getCookie(c, sessionCookie) || "";
 app.get("/api/data", async (c) =>
   c.json(
     await database(databaseUrl(c.env), async (q) => {
-      const a = await actor(q, bearer(c.req.header("Authorization")));
+      const a = await actor(q, browserToken(c));
       const data = await snapshot(q, a);
       if (
         c.env.RESEND_API_KEY &&
@@ -301,9 +307,9 @@ app.get("/api/data", async (c) =>
   ),
 );
 app.post("/api/action/:op", async (c) => {
-  const token = bearer(c.req.header("Authorization")),
+  const token = browserToken(c),
     op = c.req.param("op");
-  return database(databaseUrl(c.env), async (q) => {
+  const response = await database(databaseUrl(c.env), async (q) => {
     const a = await actor(q, token);
     if (op === "email" && !c.env.RESEND_API_KEY) throw Error("conflict");
     if (op === "logout")
@@ -318,6 +324,8 @@ app.post("/api/action/:op", async (c) => {
       );
     return c.json({ ok: true });
   });
+  if (op === "logout") deleteCookie(c, sessionCookie, cookieOptions);
+  return response;
 });
 app.get("/.well-known/oauth-protected-resource", (c) =>
   c.json({
@@ -356,7 +364,7 @@ app.post("/api/consent", async (c) => {
   )
     throw Error("forbidden");
   return database(databaseUrl(c.env), async (q) => {
-    const user = await actor(q, bearer(c.req.header("Authorization")));
+    const user = await actor(q, browserToken(c));
     if (user.role !== "admin" || user.provider !== "google.com")
       throw Error("forbidden");
     const code = random(),
