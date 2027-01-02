@@ -66,3 +66,17 @@
 }
 @media(max-width:600px){.garage{grid-template-columns:1fr}.vehicleTile{padding:14px;gap:9px}.specs{grid-template-columns:1fr 1fr}.shell input,.shell select{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.vehicleTile:hover{transform:none}}
+
+/* Fleet directory: one shared column layout, including on touch devices. */
+.fleetTableScroll{max-width:100%;overflow-x:auto;scrollbar-width:thin;border-radius:8px}
+.fleetTable{width:100%;min-width:680px;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:14px}
+.fleetTable th,.fleetTable td{padding:14px 12px;vertical-align:middle;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.fleetTable th{color:var(--muted);font-size:12px;font-weight:650;letter-spacing:.015em;background:var(--soft)}
+.fleetTable th:nth-child(1){width:24%}.fleetTable th:nth-child(2){width:23%}.fleetTable th:nth-child(3){width:16%}.fleetTable th:nth-child(4){width:13%}.fleetTable th:nth-child(5){width:24%}
+.fleetTable th:last-child{text-align:right}.fleetTable td:last-child .actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.fleetTable td:first-child button{padding:6px 0;text-align:left;justify-content:flex-start;background:transparent}
+.fleetTable td:last-child button{background:transparent;padding:6px 8px;font-size:13px}
+.fleetTable tbody tr:last-child td{border-bottom:0}
+.fleetRegistration,.fleetRate{font-variant-numeric:tabular-nums}.fleetMuted{color:var(--muted)}
+.fleetTable tbody tr:hover{background:color-mix(in srgb,var(--soft) 38%,transparent)}
+@media(max-width:760px){.fleetTable th,.fleetTable td{padding:10px}.fleetTable{min-width:650px}}
