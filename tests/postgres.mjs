@@ -41,6 +41,21 @@ const a = await login("AB"),
   b = await login("CD");
 assert.ok(a && b);
 assert.equal((await call("data")).status, 401);
+const browserLogin = await call("login",{code:"AB",password:"sample1234567"});
+assert.equal(browserLogin.status,200);
+const cookieHeader=browserLogin.headers.get("set-cookie");
+assert.match(cookieHeader,/__Host-sjt_session=/);
+for(const attr of ["HttpOnly","Secure","SameSite=Strict","Path=/","Max-Age=28800"]) assert.ok(cookieHeader.includes(attr),attr);
+const cookie=cookieHeader.split(";")[0];
+const browserRequest=(path,method="GET",origin=env.ORIGIN)=>app.fetch(new Request(env.ORIGIN+"/api/"+path,{method,headers:{cookie,origin,"content-type":"application/json"},...(method==="POST"?{body:"{}"}:{})}),env);
+assert.equal((await browserRequest("data")).status,200);
+assert.equal((await browserRequest("data")).status,200);
+assert.equal((await browserRequest("action/logout","POST","https://other.invalid")).status,403);
+const logout=await browserRequest("action/logout","POST");
+assert.equal(logout.status,200);
+assert.match(logout.headers.get("set-cookie"),/Max-Age=0/);
+assert.equal((await browserRequest("data")).status,401);
+
 const input = {
   customer: "Sample",
   route: "Local",
