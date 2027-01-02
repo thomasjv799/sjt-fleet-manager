@@ -770,7 +770,7 @@ function App() {
       onChange={(e) => filter(e.target.value)}
     />
   );
-  if (!admin) return <DriverPortal data={d} busy={busy} error={err} notice={notice} dark={dark} toggleTheme={()=>theme(!dark)} submit={(body, requestKey)=>run(async()=>{await api("action/bill",body,requestKey); await refresh(); notify("Bill submitted for approval");})} logout={async()=>{try{if(!mock) await api("action/logout",{});}finally{location.replace("/");}}}/>;
+  if (!admin) return <DriverPortal data={d} busy={busy} error={err} notice={notice} dark={dark} toggleTheme={()=>theme(!dark)} submit={async(body, requestKey)=>{let saved=false; await run(async()=>{await api("action/bill",body,requestKey); saved=true; await refresh(); notify("Bill submitted for approval");}); return saved;}} logout={async()=>{try{if(!mock) await api("action/logout",{});}finally{location.replace("/");}}}/>;
   const navItems = admin ? [0, 1, 2, 3, 4, 5] : [0, 2, 3];
   return (
     <div className={dark ? "shell dark" : "shell"}>
