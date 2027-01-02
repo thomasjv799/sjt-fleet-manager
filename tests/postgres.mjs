@@ -1,4 +1,4 @@
-import { database } from "../api/store.ts";
+import { database, change } from "../api/store.ts";
 import app from "../api/server.ts";
 import assert from "node:assert/strict";
 const env = {
@@ -76,4 +76,15 @@ await database(env.DATABASE_URL, async (q) => {
 });
 assert.equal((await (await call("data", null, a)).json()).bills.length, 0);
 assert.equal((await call("data", null, b)).status, 401);
+const adminActor = { id: admin, name: "Admin", role: "admin", provider: "google.com" };
+const mutate = (op, body) => database(env.DATABASE_URL, q => change(q, adminActor, op, body, crypto.randomUUID()));
+await mutate("temporary", {name:"Temp driver",code:"TEMP-TEST",password:"sample1234567"});
+const temp = await database(env.DATABASE_URL, async q => (await q("select id from people where code=$1", "TEMP-TEST"))[0].id);
+assert.equal((await call("action/deleteTemporary",{id:temp},a)).status,403);
+await mutate("reset", {id:temp,password:"newSample123456"});
+assert.equal((await call("login",{code:"TEMP-TEST",password:"newSample123456"})).status,200);
+await mutate("temporary",{name:"Unused",code:"TEMP-UNUSED",password:"sample1234567"});
+const unused = await database(env.DATABASE_URL, async q => (await q("select id from people where code=$1","TEMP-UNUSED"))[0].id);
+await mutate("deleteTemporary",{id:unused});
+assert.equal(await database(env.DATABASE_URL, async q => (await q("select id from people where id=$1",unused)).length),0);
 console.log("Database API checks passed");
