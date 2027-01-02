@@ -68,6 +68,8 @@ export const operations = {
   }),
   temporary: z.strictObject({ name: text, code: z.string().regex(/^TEMP-[A-Z0-9_-]{1,35}$/), password: z.string().min(12).max(64).regex(/^[ -~]+$/) }),
   deleteTemporary: z.strictObject({ id }),
+  deleteDriver: z.strictObject({ id }),
+  deleteBill: z.strictObject({ id }),
   driver: z.strictObject({
     name: text,
     code: z.string().regex(/^[A-Z0-9_-]{2,40}$/).refine(s => !s.startsWith("TEMP-")),
@@ -134,6 +136,7 @@ export type Data = {
   documents: Row[];
   expenses: Row[];
   history: Row[];
+  audit?: Row[];
 };
 export function price(b: z.infer<typeof bill>, rate: number | null) {
   rate ??= 0;
@@ -166,7 +169,7 @@ export function authorize(a: Actor, op: string) {
     !Object.hasOwn(operations, op) ||
     !(
       (a.role === "admin" && a.provider === "google.com") ||
-      (a.role === "driver" && ["bill", "start"].includes(op))
+      (a.role === "driver" && ["bill", "start", "edit"].includes(op))
     )
   )
     throw Error("forbidden");
