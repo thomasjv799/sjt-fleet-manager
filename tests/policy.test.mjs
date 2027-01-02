@@ -21,8 +21,10 @@ test("amounts use paise, rounded once, pending excluded", () => {
 });
 test("driver allowlist, owner requires Google, identity fields rejected", () => {
   for (const name of Object.keys(operations))
-    if (!["bill", "start"].includes(name))
+    if (!["bill", "start", "edit"].includes(name))
       assert.throws(() => authorize(driver, name));
+  for (const name of ["bill", "start", "edit"]) assert.doesNotThrow(() => authorize(driver, name));
+  for (const name of ["deleteBill", "deleteDriver", "deleteTemporary", "reset", "approve"]) assert.throws(() => authorize(driver, name));
   assert.throws(() => authorize({ ...admin, provider: "password" }, "reset"));
   assert.throws(() => authorize(admin, "constructor"));
   assert.throws(() => operations.bill.parse({ creator: id }));
@@ -90,4 +92,19 @@ test("imported cars allow explicit packages but never invent a distance rate", (
   const trip = { km100: 0, flat: 15000, batta: 0, toll: 0 };
   assert.equal(price(trip, null).fare, 15000);
   assert.throws(() => price({...trip, km100: 200, flat: 0}, null));
+});
+
+test("driver cannot edit another driver's bill or change protected fields", async () => {
+  const b = { id, vehicle:id, date:today(), customer:"Test", route:"Local", km100:200, flat:0, batta:0, toll:0, diesel:0, payment:"Cash" };
+  const other = crypto.randomUUID();
+  for (const override of [{creator:other},{driver:other},{vehicle:other},{date:"2020-01-01"}]) {
+    const calls=[];
+    const q=async (...args)=>{
+      calls.push(args);
+      if(args[0].startsWith("select * from bills")) return [{...b,creator:id,driver:id,rate:2000,status:"Pending",...override}];
+      return [{id,rate:2000}];
+    };
+    await assert.rejects(change(q,driver,"edit",b,crypto.randomUUID()),/forbidden/);
+    assert.ok(!calls.some(c=>c[0].startsWith("update bills")));
+  }
 });
