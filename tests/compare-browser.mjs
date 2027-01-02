@@ -22,7 +22,7 @@ for (const engine of [chromium, webkit]) {
         assert.equal(await panel.locator("html").getAttribute("data-look"),style);
         assert.equal(await panel.locator(".hero h1").innerText(),amount);
         assert.ok(await panel.locator("body").evaluate(el=>el.scrollWidth<=el.clientWidth));
-        assert.equal(await panel.locator("nav").evaluate(el=>getComputedStyle(el).position==="fixed"),size==="phone");
+        assert.equal(await panel.locator("nav:visible").evaluate(el=>getComputedStyle(el).position==="fixed"),size==="phone");
         console.log(engine.name(),style,size,"passed");
       }
     }
