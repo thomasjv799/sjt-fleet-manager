@@ -23,6 +23,7 @@ const text = z.string().trim().min(1).max(160),
   id = z.uuid(),
   date = z.iso.date(),
   amount = z.int().min(0).max(999999999);
+export const paymentMethods = ["Cash", "Google Pay", "PhonePe", "Other UPI", "Bank transfer", "Direct to Owner", "Payment pending"] as const;
 export const bill = z.strictObject({
   vehicle: id,
   driver: id.optional(),
@@ -35,7 +36,7 @@ export const bill = z.strictObject({
   batta: amount,
   toll: amount,
   diesel: amount,
-  payment: z.enum(["Direct to Owner", "Google Pay", "Cash"]),
+  payment: z.enum(paymentMethods),
 });
 const optionalField = z.string().trim().max(160);
 export const operations = {
