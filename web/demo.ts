@@ -128,11 +128,16 @@ export function demo(path: string, b: Row = {}, role = "admin") {
     drivers.push({
       id: row.id,
       name: p.name,
-      code: "TEMP:" + id(),
+      code: p.code,
       active: true,
     });
   else if (op === "driver")
     data.drivers.push({ id: row.id, name: p.name, code: p.code, active: true });
+  else if (op === "deleteTemporary") {
+    const x = find(drivers);
+    if (!x || !/^TEMP[:-]/.test(x.code) || data.jobs.some(j => j.driver === p.id) || data.bills.some(b => b.driver === p.id || b.creator === p.id)) throw Error("Cannot delete a driver with trip history.");
+    drivers.splice(drivers.indexOf(x), 1);
+  }
   else if (op === "reset")
     throw Error("Password changes require a live database.");
   else if (op === "vehicle") vehicles.push({ ...row, active: true } as any);
