@@ -53,6 +53,7 @@ async function api(path: string, body?: Row, key = crypto.randomUUID()) {
   if (!res.ok) throw Error(result.error);
   return result;
 }
+const isTemporary = (code: string) => /^TEMP[:-]/.test(code);
 const tabs = ["Overview", "Monthly", "Add bill", "Ledger", "Fleet", "PitStop", "Drivers", "Trips"];
 const icons = [Home, ChartColumn, PlusCircle, Receipt, Car, ShieldCheck, Users, CalendarClock];
 const types: Record<string, string> = {
@@ -375,7 +376,7 @@ function App() {
       await refresh();
       if (op === "bill") nav(0);
       notify(
-        op === "profile"
+        op === "deleteTemporary" ? "Temporary driver deleted" : op === "profile"
           ? "Vehicle details saved"
           : op === "renew"
             ? "Expiry date saved"
@@ -467,11 +468,12 @@ function App() {
         for (const k of ["rate", "batta", "flat", "toll", "diesel", "amount"])
           if (k in b) b[k] = Math.round(Number(b[k]) * 100);
         if (["reset", "snooze", "rates", "edit"].includes(dialog)) b.id = r.id;
-        if (["driver", "reset"].includes(dialog)) {
+        if (["driver", "temporary", "reset"].includes(dialog)) {
           if (b.password !== b.confirmPassword) { error("Passwords do not match."); return; }
           delete b.confirmPassword;
         }
         if (b.code) b.code = b.code.trim().toUpperCase();
+        if (dialog === "temporary" && !b.code.startsWith("TEMP-")) b.code = "TEMP-" + b.code;
         if (b.registration)
           b.registration = b.registration.replace(/\s/g, "").toUpperCase();
         if (isBill) {
@@ -496,13 +498,12 @@ function App() {
       }}
     >
       {dialog === "profile" && <VehicleFields car={r} />}
-      {dialog === "temporary" && input("name", "Full name")}
-      {["driver", "reset"].includes(dialog) && (
+      {["driver", "temporary", "reset"].includes(dialog) && (
         <>
-          {dialog === "driver" && (
+          {["driver", "temporary"].includes(dialog) && (
             <>
               {input("name", "Full name")}
-              {input("code", "Driver ID")}
+              {input("code", dialog === "temporary" ? "Driver ID (TEMP- prefix added automatically)" : "Driver ID")}
             </>
           )}
           {dialog === "reset" && <p>Reset password for <b>{r.name}</b> ({r.code}). Existing sessions will be signed out.</p>}
@@ -540,7 +541,7 @@ function App() {
                   x.id,
                   x.name +
                     " · " +
-                    (x.code.startsWith("TEMP:") ? "Temporary" : x.code),
+                    (isTemporary(x.code) ? "Temporary · " + x.code : x.code),
                 ]),
             )}
           {input("customer", "Customer")}
@@ -1016,20 +1017,21 @@ function App() {
           <>
             <div className="actions">
               <button onClick={() => open("driver")}>+ Create driver account</button>
-              <button onClick={() => open("temporary")}>+ Temporary driver (no login)</button>
+              <button onClick={() => open("temporary")}>+ Temporary driver</button>
             </div>
             <section>
               <h2>Driver accounts</h2>
               <p>{drivers.filter(x => x.active && !x.code.startsWith("TEMP:")).length} active login accounts · {drivers.length} driver records</p>
               <input type="search" aria-label="Search drivers" placeholder="Search name or driver ID" value={search} onChange={e => filter(e.target.value)} />
-              {!drivers.filter(x => [x.name, x.code.startsWith("TEMP:") ? "Temporary" : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).length && <p>No matching drivers.</p>}
-              {drivers.filter(x => [x.name, x.code.startsWith("TEMP:") ? "Temporary" : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).map(x => (
+              {!drivers.filter(x => [x.name, isTemporary(x.code) ? "Temporary " + x.code : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).length && <p>No matching drivers.</p>}
+              {drivers.filter(x => [x.name, isTemporary(x.code) ? "Temporary · " + x.code : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).map(x => (
                 <div className="row" key={x.id}>
-                  <div><b>{x.name}</b><small>{x.code.startsWith("TEMP:") ? "Temporary · no login" : "Driver ID: " + x.code}</small></div>
+                  <div><b>{x.name}</b><small>{x.code.startsWith("TEMP:") ? "Temporary · reset password to activate login" : (isTemporary(x.code) ? "Temporary · " : "") + "Driver ID: " + x.code}</small></div>
                   {badge(x.active ? "Active" : "Disabled", x.active ? "green" : "")}
                   <small>{jobs.filter(j => j.driver === x.id).length} open trips</small>
                   <div className="actions">
-                    {!x.code.startsWith("TEMP:") && <button disabled={busy} onClick={() => open("reset", x)}>Reset password</button>}
+                    <button disabled={busy} onClick={() => open("reset", x)}>Reset password</button>
+                    {isTemporary(x.code) && action("deleteTemporary", x, "Delete temporary driver (unused accounts only)")}
                     {x.active && <button disabled={busy} onClick={() => open("assign", {driver: x.id})}>Assign trip</button>}
                     {action("toggle", x, x.active ? "Disable account" : "Enable account")}
                   </div>
