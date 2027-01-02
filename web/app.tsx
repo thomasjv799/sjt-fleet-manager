@@ -744,25 +744,24 @@ function App() {
     <section>
       <h2>Fleet documents</h2>
       {!items.length && <p>No matching documents</p>}
+      {!!items.length && <div className="dataGrid documentGrid columnNames" aria-hidden="true"><span>Vehicle</span><span>Document / expiry</span><span>Status</span><span>Actions</span></div>}
       {items.map((x) => (
-        <div className="row" key={x.id}>
-          <button className="linkCar" onClick={() => detail(x.vehicle)}>
-            {reg(x.vehicle)}
-          </button>
-          <span>
+        <div className="row dataGrid documentGrid" key={x.id}>
+          <div><span className="mobileLabel">Vehicle</span><button className="linkCar" onClick={() => detail(x.vehicle)}>{reg(x.vehicle)}</button></div>
+          <span><span className="mobileLabel">Document / expiry</span>
             {x.kind}
             <small>
               Valid until <time dateTime={x.expiry}>{x.expiry}</time>
             </small>
           </span>
-          {badge(
+          <div><span className="mobileLabel">Status</span>{badge(
             days(x.expiry) < 0
               ? -days(x.expiry) + " days overdue"
               : days(x.expiry) === 0
                 ? "Due today"
                 : "In " + days(x.expiry) + " days",
             days(x.expiry) < 0 ? "red" : days(x.expiry) > 7 ? "green" : "",
-          )}
+          )}</div>
           <div className="actions">
             <>
               <button onClick={() => open("renew", x)}>Renew</button>
@@ -779,20 +778,21 @@ function App() {
     <section>
       <h2>Upcoming trips</h2>
       {!jobs.length && <p>No open assignments</p>}
+      {!!jobs.length && <div className="dataGrid tripGrid columnNames" aria-hidden="true"><span>Customer / route</span><span>Pickup / assignment</span><span>Status</span><span>Actions</span></div>}
       {jobs.map((j) => (
-        <div key={j.id} className="row">
+        <div key={j.id} className="row dataGrid tripGrid">
           <div>
-            <b>{j.customer}</b>
+            <span className="mobileLabel">Customer / route</span><b>{j.customer}</b>
             <small>{j.route}</small>
           </div>
-          <span>
+          <span><span className="mobileLabel">Pickup / assignment</span>
             {j.date} · {j.time}
             <small>
               {name(j.driver)} · {reg(j.vehicle)}
             </small>
           </span>
-          {badge(j.status)}
-          {!admin && (
+          <div><span className="mobileLabel">Status</span>{badge(j.status)}</div>
+          {admin ? <span className="fleetMuted">—</span> : (
             <div className="actions">
               {j.status === "Assigned" && action("start", j, "Start")}
               <button onClick={() => open("bill", { ...j, link: true })}>
@@ -920,32 +920,29 @@ function App() {
             />
             {wallet}
             <section>
-              <h2>Driver totals</h2>
+              <h2>Driver totals</h2><div className="dataGrid totalsGrid columnNames" aria-hidden="true"><span>Driver</span><span>Approved trips</span><span>Batta</span><span>Gross</span></div>
               {drivers.map((x) => {
                 const t = totals(rows.filter((b) => b.driver === x.id));
                 return (
-                  <div className="row" key={x.id}>
-                    <b>{x.name}</b>
-                    {t.count} trips<span>Batta {money(t.batta)}</span>
-                    <span>Gross {money(t.gross)}</span>
+                  <div className="row dataGrid totalsGrid" key={x.id}>
+                    <div><span className="mobileLabel">Driver</span><b>{x.name}</b></div><div><span className="mobileLabel">Approved trips</span>{t.count}</div><div><span className="mobileLabel">Batta</span>{money(t.batta)}</div><div><span className="mobileLabel">Gross</span>{money(t.gross)}</div>
                   </div>
                 );
               })}
             </section>
             <section>
-              <h2>Vehicle contribution</h2>
+              <h2>Vehicle contribution</h2><div className="dataGrid contributionGrid columnNames" aria-hidden="true"><span>Vehicle</span><span>Expenses</span><span>Net after expenses</span></div>
               {vehicles.map((x) => {
                 const cost = expenses
                   .filter((e) => e.vehicle === x.id && e.date.startsWith(month))
                   .reduce((a, e) => a + e.amount, 0);
                 return (
-                  <div className="row" key={x.id}>
-                    <button onClick={() => detail(x.id)}>
+                  <div className="row dataGrid contributionGrid" key={x.id}>
+                    <div><span className="mobileLabel">Vehicle</span><button onClick={() => detail(x.id)}>
                       {x.registration}
-                    </button>
-                    <span>Expenses {money(cost)}</span>
-                    <strong>
-                      Net after expenses ·{" "}
+                    </button></div>
+                    <div><span className="mobileLabel">Expenses</span>{money(cost)}</div>
+                    <strong><span className="mobileLabel">Net after expenses</span>
                       {money(
                         totals(rows.filter((b) => b.vehicle === x.id)).net -
                           cost,
@@ -1025,11 +1022,12 @@ function App() {
               <p>{drivers.filter(x => x.active && !x.code.startsWith("TEMP:")).length} active login accounts · {drivers.length} driver records</p>
               <input type="search" aria-label="Search drivers" placeholder="Search name or driver ID" value={search} onChange={e => filter(e.target.value)} />
               {!drivers.filter(x => [x.name, isTemporary(x.code) ? "Temporary " + x.code : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).length && <p>No matching drivers.</p>}
+              <div className="dataGrid driverGrid columnNames" aria-hidden="true"><span>Driver / login ID</span><span>Account status</span><span>Open trips</span><span>Actions</span></div>
               {drivers.filter(x => [x.name, isTemporary(x.code) ? "Temporary · " + x.code : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).map(x => (
-                <div className="row" key={x.id}>
-                  <div><b>{x.name}</b><small>{x.code.startsWith("TEMP:") ? "Temporary · reset password to activate login" : (isTemporary(x.code) ? "Temporary · " : "") + "Driver ID: " + x.code}</small></div>
-                  {badge(x.active ? "Active" : "Disabled", x.active ? "green" : "")}
-                  <small>{jobs.filter(j => j.driver === x.id).length} open trips</small>
+                <div className="row dataGrid driverGrid" key={x.id}>
+                  <div><span className="mobileLabel">Driver / login ID</span><b>{x.name}</b><small>{x.code.startsWith("TEMP:") ? "Temporary · reset password to activate login" : (isTemporary(x.code) ? "Temporary · " : "") + "Driver ID: " + x.code}</small></div>
+                  <div><span className="mobileLabel">Account status</span>{badge(x.active ? "Active" : "Disabled", x.active ? "green" : "")}</div>
+                  <div><span className="mobileLabel">Open trips</span>{jobs.filter(j => j.driver === x.id).length}</div>
                   <div className="actions">
                     <button disabled={busy} onClick={() => open("reset", x)}>Reset password</button>
                     {action("deleteDriver", x, "Delete driver (history retained)")}
@@ -1043,11 +1041,12 @@ function App() {
         )}
         {admin && tab === 8 && (
           <section><h2>Activity log</h2><p>Latest 500 events. Bill edits and deletions include original and updated values.</p>
+          <div className="dataGrid auditGrid columnNames" aria-hidden="true"><span>Actor / action</span><span>Date and time</span><span>Record ID</span><span>Details</span></div>
           {(d.audit || []).map(x => {
             let detail: Row | undefined;
             try { if (x.target?.startsWith("{")) detail=JSON.parse(x.target); } catch {}
-            return <div className="row" key={x.id}><div><b>{x.actor} · {x.action}</b><small>{new Date(x.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}</small><small>{detail?.id || x.target || ""}</small></div>
-              {detail && <details><summary>View changes</summary><div>{Object.keys({...detail.before,...detail.after}).filter(k => JSON.stringify(detail.before?.[k]) !== JSON.stringify(detail.after?.[k])).map(k => <p key={k}><b>{k}</b>: {String(detail.before?.[k] ?? "—")} → {String(detail.after?.[k] ?? "—")}</p>)}</div></details>}
+            return <div className="row dataGrid auditGrid" key={x.id}><div><span className="mobileLabel">Actor / action</span><b>{x.actor}</b><small>{x.action}</small></div><div><span className="mobileLabel">Date and time</span>{new Date(x.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}</div><div><span className="mobileLabel">Record ID</span>{detail?.id || x.target || "—"}</div>
+              {detail ? <details><summary>View changes</summary><div>{Object.keys({...detail.before,...detail.after}).filter(k => JSON.stringify(detail.before?.[k]) !== JSON.stringify(detail.after?.[k])).map(k => <p key={k}><b>{k}</b>: {String(detail.before?.[k] ?? "—")} → {String(detail.after?.[k] ?? "—")}</p>)}</div></details> : <span>—</span>}
             </div>;
           })}{!d.audit?.length && <p>No activity yet.</p>}</section>
         )}
@@ -1118,21 +1117,14 @@ function App() {
             <section>
               <h2>Expenses</h2>
               {!expenses.length && <p>No vehicle expenses recorded yet.</p>}
-              {expenses.map((x) => (
-                <p key={x.id}>
-                  {x.date} · {reg(x.vehicle)} ·{" "}
-                  {x.description.replaceAll("_", " ")} · {money(x.amount)}
-                </p>
-              ))}
+              {!!expenses.length && <div className="dataGrid expenseGrid columnNames" aria-hidden="true"><span>Date</span><span>Vehicle</span><span>Description</span><span>Amount</span></div>}
+              {expenses.map(x => <div className="row dataGrid expenseGrid" key={x.id}><div><span className="mobileLabel">Date</span>{x.date}</div><div><span className="mobileLabel">Vehicle</span>{reg(x.vehicle)}</div><div><span className="mobileLabel">Description</span>{x.description.replaceAll("_"," ")}</div><strong><span className="mobileLabel">Amount</span>{money(x.amount)}</strong></div>)}
             </section>
             <section>
               <h2>Renewal history</h2>
               {!d.history.length && <p>Saved renewals will appear here.</p>}
-              {d.history.map((x) => (
-                <p key={x.id}>
-                  {reg(x.vehicle)} · {x.kind} · {x.expiry}
-                </p>
-              ))}
+              {!!d.history.length && <div className="dataGrid renewalGrid columnNames" aria-hidden="true"><span>Vehicle</span><span>Document</span><span>Valid until</span></div>}
+              {d.history.map(x => <div className="row dataGrid renewalGrid" key={x.id}><div><span className="mobileLabel">Vehicle</span>{reg(x.vehicle)}</div><div><span className="mobileLabel">Document</span>{x.kind}</div><div><span className="mobileLabel">Valid until</span>{x.expiry}</div></div>)}
             </section>
           </>
         )}
