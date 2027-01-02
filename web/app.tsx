@@ -8,6 +8,7 @@ import {
   Receipt,
   ShieldCheck,
   LogOut,
+  Users,
   Moon,
   Sun,
   X,
@@ -52,15 +53,15 @@ async function api(path: string, body?: Row, key = crypto.randomUUID()) {
   if (!res.ok) throw Error(result.error);
   return result;
 }
-const tabs = ["Overview", "Monthly", "Add bill", "Ledger", "Fleet", "PitStop"];
-const icons = [Home, ChartColumn, PlusCircle, Receipt, Car, ShieldCheck];
+const tabs = ["Overview", "Monthly", "Add bill", "Ledger", "Fleet", "PitStop", "Drivers", "Trips"];
+const icons = [Home, ChartColumn, PlusCircle, Receipt, Car, ShieldCheck, Users, CalendarClock];
 const types: Record<string, string> = {
   temporary: "Temporary driver",
   bill: "Add bill",
   edit: "Edit bill",
   vehicle: "Add vehicle",
   assign: "Assign trip",
-  driver: "Add driver",
+  driver: "Create driver account",
   profile: "Edit vehicle details",
   rates: "Vehicle rates",
   reset: "Reset password",
@@ -408,6 +409,7 @@ function App() {
         type={type}
         defaultValue={value}
         minLength={type === "password" ? 12 : undefined}
+        maxLength={type === "password" ? 64 : undefined}
         autoComplete={type === "password" ? "new-password" : "off"}
         min={type === "number" ? 0 : undefined}
         step={type === "number" ? 0.01 : undefined}
@@ -465,6 +467,10 @@ function App() {
         for (const k of ["rate", "batta", "flat", "toll", "diesel", "amount"])
           if (k in b) b[k] = Math.round(Number(b[k]) * 100);
         if (["reset", "snooze", "rates", "edit"].includes(dialog)) b.id = r.id;
+        if (["driver", "reset"].includes(dialog)) {
+          if (b.password !== b.confirmPassword) { error("Passwords do not match."); return; }
+          delete b.confirmPassword;
+        }
         if (b.code) b.code = b.code.trim().toUpperCase();
         if (b.registration)
           b.registration = b.registration.replace(/\s/g, "").toUpperCase();
@@ -499,7 +505,9 @@ function App() {
               {input("code", "Driver ID")}
             </>
           )}
-          {input("password", "New password · 12–64 characters", "password")}
+          {dialog === "reset" && <p>Reset password for <b>{r.name}</b> ({r.code}). Existing sessions will be signed out.</p>}
+          {input("password", "New password · 12–64 characters", "password", "")}
+          <label>Confirm password<input required name="confirmPassword" type="password" minLength={12} maxLength={64} autoComplete="new-password" /></label>
         </>
       )}
       {dialog === "vehicle" && (
@@ -805,7 +813,7 @@ function App() {
       onChange={(e) => filter(e.target.value)}
     />
   );
-  const navItems = admin ? [0, 1, 2, 3, 4, 5] : [0, 2, 3];
+  const navItems = admin ? [0, 6, 4, 7, 5, 2, 3, 1] : [0, 2, 3, 7];
   return (
     <div className={dark ? "shell dark" : "shell"}>
       <aside>
@@ -863,7 +871,7 @@ function App() {
                 }
               }}
             >
-              <LogOut />
+              <LogOut size={18} /> Sign out
             </button>
           </div>
         </header>
@@ -883,7 +891,8 @@ function App() {
                     <h2>Daily activity</h2>
                     <p>{queue.length} bills awaiting approval</p>
                     <p>{jobs.length} upcoming trips</p>
-                    <button onClick={() => open("bill")}>+ Add bill</button>
+                    <button onClick={() => open("bill")}>+ Add bill</button>{" "}
+                    <button onClick={() => nav(6)}>Manage drivers</button>
                   </section>
                 </div>
                 {table("Pending approvals", queue)}
@@ -968,7 +977,7 @@ function App() {
         {tab === 4 && (
           <>
             <div className="actions">
-              {["vehicle", "driver", "temporary", "assign"].map((k) => (
+              {["vehicle", "assign"].map((k) => (
                 <button key={k} onClick={() => open(k)}>
                   {types[k]}
                 </button>
@@ -1000,23 +1009,38 @@ function App() {
                 </div>
               ))}
             </section>
+            {assignments}
+          </>
+        )}
+        {admin && tab === 6 && (
+          <>
+            <div className="actions">
+              <button onClick={() => open("driver")}>+ Create driver account</button>
+              <button onClick={() => open("temporary")}>+ Temporary driver (no login)</button>
+            </div>
             <section>
-              <h2>Drivers</h2>
-              {drivers.map((x) => (
+              <h2>Driver accounts</h2>
+              <p>{drivers.filter(x => x.active && !x.code.startsWith("TEMP:")).length} active login accounts · {drivers.length} driver records</p>
+              <input type="search" aria-label="Search drivers" placeholder="Search name or driver ID" value={search} onChange={e => filter(e.target.value)} />
+              {!drivers.filter(x => [x.name, x.code.startsWith("TEMP:") ? "Temporary" : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).length && <p>No matching drivers.</p>}
+              {drivers.filter(x => [x.name, x.code.startsWith("TEMP:") ? "Temporary" : x.code].join(" ").toLowerCase().includes(search.toLowerCase())).map(x => (
                 <div className="row" key={x.id}>
-                  <b>{x.name}</b>
-                  {x.code.startsWith("TEMP:") ? "Temporary" : x.code}
+                  <div><b>{x.name}</b><small>{x.code.startsWith("TEMP:") ? "Temporary · no login" : "Driver ID: " + x.code}</small></div>
+                  {badge(x.active ? "Active" : "Disabled", x.active ? "green" : "")}
+                  <small>{jobs.filter(j => j.driver === x.id).length} open trips</small>
                   <div className="actions">
-                    {!x.code.startsWith("TEMP:") && (
-                      <button onClick={() => open("reset", x)}>
-                        Reset password
-                      </button>
-                    )}
-                    {action("toggle", x, x.active ? "Disable" : "Enable")}
+                    {!x.code.startsWith("TEMP:") && <button disabled={busy} onClick={() => open("reset", x)}>Reset password</button>}
+                    {x.active && <button disabled={busy} onClick={() => open("assign", {driver: x.id})}>Assign trip</button>}
+                    {action("toggle", x, x.active ? "Disable account" : "Enable account")}
                   </div>
                 </div>
               ))}
             </section>
+          </>
+        )}
+        {tab === 7 && (
+          <>
+            {admin && <button onClick={() => open("assign")}>+ Assign trip</button>}
             {assignments}
           </>
         )}
