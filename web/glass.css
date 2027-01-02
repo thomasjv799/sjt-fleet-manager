@@ -80,3 +80,35 @@
 .fleetRegistration,.fleetRate{font-variant-numeric:tabular-nums}.fleetMuted{color:var(--muted)}
 .fleetTable tbody tr:hover{background:color-mix(in srgb,var(--soft) 38%,transparent)}
 @media(max-width:760px){.fleetTable th,.fleetTable td{padding:10px}.fleetTable{min-width:650px}}
+
+/* Consistent data grids throughout the fleet workspace. */
+.shell .dataGrid{display:grid;grid-template-columns:var(--columns);gap:14px;align-items:center}
+.shell .dataGrid>*{min-width:0;overflow-wrap:anywhere}
+.shell .dataGrid>div:first-child{width:auto}
+.shell .dataGrid.columnNames,.shell .billGrid.columnNames{padding:12px 0;border-bottom:1px solid var(--line);font-weight:650}
+.shell .dataGrid.columnNames span:last-child{text-align:left}
+.shell .dataGrid.columnNames:is(.documentGrid,.tripGrid,.driverGrid,.vehicleDocGrid) span:last-child{text-align:right}
+.shell .dataGrid .actions{width:auto;justify-content:flex-end;gap:4px}
+.shell .dataGrid .actions button{padding:8px 6px}
+.documentGrid{--columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.45fr)}
+.tripGrid{--columns:minmax(0,1.3fr) minmax(0,1.35fr) minmax(0,.8fr) minmax(0,1fr)}
+.totalsGrid{--columns:repeat(4,minmax(0,1fr))}
+.contributionGrid{--columns:repeat(3,minmax(0,1fr))}
+.driverGrid{--columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,.65fr) minmax(0,2fr)}
+.auditGrid{--columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.4fr)}
+.expenseGrid{--columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.5fr) minmax(0,.9fr)}
+.renewalGrid{--columns:repeat(3,minmax(0,1fr))}
+.vehicleDocGrid{--columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.5fr)}
+.vehicleExpenseGrid{--columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
+.vehicleRenewalGrid{--columns:repeat(2,minmax(0,1fr))}
+.shell .row.dataGrid:hover{background:color-mix(in srgb,var(--soft) 25%,transparent)}
+.shell .dataGrid details summary{cursor:pointer;color:var(--blue);font-weight:600}
+.shell .dataGrid details p{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:1100px){
+ .shell .dataGrid.columnNames,.shell .billGrid.columnNames{display:none}
+ .shell .row.dataGrid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
+ .shell .dataGrid .mobileLabel{display:block;margin-bottom:5px}
+ .shell .dataGrid .actions{grid-column:1/-1;justify-content:flex-start;gap:8px}
+ .shell .dataGrid .actions button{background:var(--soft);padding:10px 12px}
+ .shell .dataGrid details{grid-column:1/-1}
+}
