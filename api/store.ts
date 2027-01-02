@@ -321,7 +321,7 @@ export async function change(
       let before: Row | undefined;
       if (op === "edit") {
         const [old] = await q(
-          "select * from bills where id=$1 and status in ('Approved','Pending','Rejected') for update",
+          "select *,date::text as date from bills where id=$1 and status in ('Approved','Pending','Rejected') for update",
           p.id,
         );
         if (
@@ -329,7 +329,7 @@ export async function change(
           (old.job && (old.vehicle !== p.vehicle || old.driver !== driver))
         )
           throw Error("invalid");
-        if (a.role === "driver" && (old.creator !== a.id || old.driver !== a.id || old.vehicle !== p.vehicle || String(old.date instanceof Date ? old.date.toISOString().slice(0,10) : old.date) !== p.date)) throw Error("forbidden");
+        if (a.role === "driver" && (old.creator !== a.id || old.driver !== a.id || old.vehicle !== p.vehicle || old.date !== p.date)) throw Error("forbidden");
         before = old;
         if (old.vehicle === p.vehicle && old.rate) rate = old.rate;
       }

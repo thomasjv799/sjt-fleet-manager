@@ -112,7 +112,8 @@ export const operations = {
   void: z.strictObject({ id }),
   edit: bill.extend({ id }),
   renew: z.strictObject({ vehicle: id, kind: z.enum(kinds), expiry: date }),
-  snooze: z.strictObject({ id, until: date }),
+  // Linked PitStop IDs are digest-derived PostgreSQL UUIDs without version bits.
+  snooze: z.strictObject({ id: z.guid(), until: date }),
   expense: z.strictObject({
     vehicle: id,
     date,

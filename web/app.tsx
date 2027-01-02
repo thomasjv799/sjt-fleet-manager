@@ -431,17 +431,26 @@ function App() {
   );
   const amt = (n: string, label: string, value = r[n] || 0) =>
     input(n, label + " (₹)", "number", value / 100);
+  // Never let the browser substitute the first active record on a historical edit.
+  const unavailable: Record<string, string> = {};
+  if (dialog === "edit") {
+    if (!selectV.some(x => x.id === r.vehicle))
+      unavailable.vehicle = reg(r.vehicle) + " (archived)";
+    if (admin && !drivers.some(x => x.active && x.id === r.driver))
+      unavailable.driver = name(r.driver) + " (inactive)";
+  }
   const choice = (n: string, label: string, values: string[][]) => (
     <label>
       {label}
       <select
         name={n}
         required
-        defaultValue={n === "vehicle" ? vid : r[n]}
+        defaultValue={unavailable[n] ? "" : n === "vehicle" ? vid : r[n]}
         onChange={(e) => {
           if (n === "vehicle") { vehicle(e.target.value); if (isBill) fixed(!(vehicles.find(c => c.id === e.target.value)?.rate) && !(dialog === "edit" && e.target.value === r.vehicle && r.rate)); }
         }}
       >
+        {unavailable[n] && <option value="" disabled>{unavailable[n]}</option>}
         {values.map(([k, s]) => (
           <option key={k} value={k}>
             {s}
@@ -509,6 +518,11 @@ function App() {
         save(dialog, b);
       }}
     >
+      {Object.keys(unavailable).length > 0 && (
+        <p role="status">{r.job || !admin
+          ? "This trip requires its original active vehicle and driver. Contact an administrator to restore unavailable records."
+          : "Select an active replacement for each unavailable record before saving."}</p>
+      )}
       {dialog === "profile" && <VehicleFields car={r} />}
       {["driver", "temporary", "reset"].includes(dialog) && (
         <>
@@ -934,7 +948,7 @@ function App() {
             {wallet}
             <section>
               <h2>Driver totals</h2><div className="dataGrid totalsGrid columnNames" aria-hidden="true"><span>Driver</span><span>Approved trips</span><span>Batta</span><span>Gross</span></div>
-              {drivers.map((x) => {
+              {d.drivers.filter(x => !x.code.startsWith("DELETED:") || rows.some(b => b.driver === x.id)).map((x) => {
                 const t = totals(rows.filter((b) => b.driver === x.id));
                 return (
                   <div className="row dataGrid totalsGrid" key={x.id}>
@@ -951,7 +965,7 @@ function App() {
                   .reduce((a, e) => a + e.amount, 0);
                 return (
                   <div className="row dataGrid contributionGrid" key={x.id}>
-                    <div><span className="mobileLabel">Vehicle</span><button onClick={() => detail(x.id)}>
+                    <div><span className="mobileLabel">Vehicle</span><button disabled={!x.active} onClick={() => detail(x.id)}>
                       {x.registration}
                     </button></div>
                     <div><span className="mobileLabel">Expenses</span>{money(cost)}</div>

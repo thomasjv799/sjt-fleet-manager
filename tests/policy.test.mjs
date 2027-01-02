@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import app, { mcp, actor } from "../api/server.ts";
 import { snapshot, change } from "../api/store.ts";
 import { price, totals, csv, authorize, operations, today } from "../shared.ts";
+test("linked PitStop identifiers have no UUID version or variant guarantee", () => {
+  const doc = { id: "f5217a20-0eda-e347-cc0a-c3e6b73fe052", until: today() };
+  assert.ok(operations.snooze.safeParse(doc).success);
+  assert.ok(!operations.snooze.safeParse({ ...doc, id: "invalid" }).success);
+  assert.ok(!operations.archive.safeParse({ id: doc.id }).success);
+});
 const id = crypto.randomUUID(),
   driver = { id, provider: "password", role: "driver" },
   admin = { id, role: "admin", provider: "google.com" };
@@ -105,7 +111,7 @@ test("driver cannot edit another driver's bill or change protected fields", asyn
     const calls=[];
     const q=async (...args)=>{
       calls.push(args);
-      if(args[0].startsWith("select * from bills")) return [{...b,creator:id,driver:id,rate:2000,status:"Pending",...override}];
+      if(args[0].includes("from bills where id=$1 and status")) return [{...b,creator:id,driver:id,rate:2000,status:"Pending",...override}];
       return [{id,rate:2000}];
     };
     await assert.rejects(change(q,driver,"edit",b,crypto.randomUUID()),/forbidden/);

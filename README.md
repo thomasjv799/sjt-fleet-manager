@@ -31,7 +31,7 @@ Generate the visual comparison with `node design/compare.mjs export`. Open dist-
 | infra | Cloudflare Terraform and self-hosted web configuration |
 | tests | Policy, DOM, PostgreSQL and browser checks |
 
-React and Vite produce static assets. Cloudflare Workers or the Node adapter serve the same API. SQL is explicit and runs through pg. Firebase verifies pre-enrolled Google admins. Driver passwords use PostgreSQL pgcrypto. Application sessions use opaque tokens held in memory. Reloading requires a fresh sign-in.
+React and Vite produce static assets. Cloudflare Workers or the Node adapter serve the same API. SQL is explicit and runs through pg. Firebase verifies pre-enrolled Google admins. Driver passwords use PostgreSQL pgcrypto. Browsers restore sessions on reload using an eight-hour Secure, HttpOnly, SameSite=Strict cookie. Logout revokes the session and clears the cookie.
 
 ## Verify
 
@@ -41,13 +41,18 @@ npm test
 node db/import.mjs db/example.json
 npx playwright-core install chromium webkit
 node tests/browser.mjs
+node tests/compare-browser.mjs
+# Only after the CI postgres, shared.sql and enrollment fixtures in a fresh disposable
+# sjt_test database. Use the CI TEST_DATABASE_URL. Requires the production build.
+TZ=Asia/Kolkata node --experimental-strip-types tests/workflows.mjs
+TZ=Asia/Kolkata node --experimental-strip-types tests/session-browser.mjs
 ```
 
 CI also initializes an isolated Postgres 17 instance, executes tests/postgres.mjs, runs dependency auditing and validates Terraform. The browser suite uses synthetic data. Test real Google authorization, driver revocation, PDF printing, external MCP clients and reminder delivery separately on staging. Run on physical Safari and Chrome mobile devices before rollout.
 
 ## API and assistant
 
-GET /api/config returns the public Google browser client ID. POST /api/login accepts a Google Identity Services credential or driver code and password. GET /api/data returns the caller's scoped snapshot. POST /api/action/{operation} requires a bearer session, JSON and a fresh UUID Idempotency-Key for each logical mutation. Reuse the same key on transport retries. See shared.ts for the exact schemas. Logout deletes the current session.
+GET /api/config returns the public Google browser client ID. POST /api/login accepts a Google Identity Services credential or driver code and password. GET /api/data returns the caller's scoped snapshot. POST /api/action/{operation} requires a session cookie or bearer token, JSON and a fresh UUID Idempotency-Key for each logical mutation. Reuse the same key on transport retries. See shared.ts for the exact schemas. Logout deletes the current session.
 
 The remote MCP endpoint is /mcp. Configure a pre-registered public OAuth client with a single exact HTTPS redirect URI. Use authorization code with PKCE S256 and fleet.read. The admin signs in with Google and accepts consent. The access token lasts 30 minutes. Dynamic client registration, refresh tokens and write tools are intentionally absent. Clients requiring dynamic registration need additional integration. The server implements a small stateless JSON-RPC subset with initialize, ping, notifications, tools/list and tools/call. No SSE stream is required for these responses.
 
