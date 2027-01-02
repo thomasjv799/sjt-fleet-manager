@@ -32,6 +32,7 @@ import {
 } from "./vehicles";
 import "./style.css";
 import "./glass.css";
+import { DriverPortal } from "./driver";
 const mock = import.meta.env.MODE === "demo";
 let token = "",
   demoRole = "admin";
@@ -769,6 +770,7 @@ function App() {
       onChange={(e) => filter(e.target.value)}
     />
   );
+  if (!admin) return <DriverPortal data={d} busy={busy} error={err} notice={notice} dark={dark} toggleTheme={()=>theme(!dark)} submit={(body, requestKey)=>run(async()=>{await api("action/bill",body,requestKey); await refresh(); notify("Bill submitted for approval");})} logout={async()=>{try{if(!mock) await api("action/logout",{});}finally{location.replace("/");}}}/>;
   const navItems = admin ? [0, 1, 2, 3, 4, 5] : [0, 2, 3];
   return (
     <div className={dark ? "shell dark" : "shell"}>
@@ -827,7 +829,7 @@ function App() {
                 }
               }}
             >
-              <LogOut />
+              <LogOut /> Sign out
             </button>
           </div>
         </header>
