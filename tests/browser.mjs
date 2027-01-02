@@ -22,11 +22,20 @@ for (const [engine, width] of [
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    if (width <= 760) {
+      const dock = p.getByRole("navigation", { name: "Mobile navigation" });
+      assert.equal(await dock.getByRole("button").count(), 5);
+      const box = await dock.boundingBox();
+      assert.ok(box && box.y >= 860 - 120 && box.y + box.height <= 860, "Mobile dock stays at bottom of viewport");
+      await dock.getByRole("button", {name:"More",exact:true}).click();
+      await p.getByRole("button", {name:"Close menu"}).waitFor();
+    }
     await p
       .getByRole("button", { name: /PitStop/ })
       .first()
       .click();
     await p.getByText("Renewal history").waitFor();
+    if (width <= 760) assert.equal(await p.getByRole("button", {name:"More",exact:true}).getAttribute("aria-expanded"),"false");
     await p.locator(".vehicleTile").first().click();
     await p.getByRole("button", { name: "Edit details" }).click();
     await p.keyboard.press("Escape");
