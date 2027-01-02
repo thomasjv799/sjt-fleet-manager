@@ -25,6 +25,7 @@ import {
 } from "../shared.ts";
 import "./style.css";
 import "./glass.css";
+import "./login.css";
 const mock = import.meta.env.MODE === "demo";
 let token = "",
   demoRole = "admin";
@@ -145,22 +146,55 @@ function App() {
   }, [d, dialog]);
   if (!d)
     return (
-      <main className="login">
-        <section>
-          <div className="hero">{brand}</div>
-          <h2>Sign in to your fleet</h2>
+      <main className="login fleet-login">
+        <div className="fleet-story">
+          <img className="fleet-logo" src="/sjt-logo.svg" alt="St Joseph’s Tours & Travels" />
+          <div className="fleet-rule" />
+          <h1>Manage your fleet, effortlessly.</h1>
+          <p>Operations, drivers, vehicles and compliance — all in one platform.</p>
+          <div className="fleet-demo" aria-hidden="true">
+            <span className="fleet-chip one">Fleet</span><span className="fleet-chip two">Drivers</span>
+            <div className="fleet-demo-head"><ChartColumn /> Fleet overview</div>
+            <div className="fleet-demo-body">
+              <div className="fleet-bars">{[25,45,38,60,49,70,63,90].map((h,i)=><i key={i} style={{"--h":h+"%","--delay":i*75+"ms"} as React.CSSProperties}/>)}</div>
+              <div className="fleet-metrics"><span>Vehicles <b>12</b></span><span>Drivers <b>08</b></span><span>Alerts <b>02</b></span></div>
+            </div>
+            <div className="fleet-demo-caption">Illustrative dashboard</div>
+            <span className="fleet-chip three">Compliance</span><span className="fleet-chip four">Maintenance</span>
+          </div>
+          <div className="fleet-scene" aria-hidden="true">
+            <div className="fleet-track" />
+            <svg className="fleet-coach" viewBox="0 0 280 120" xmlns="http://www.w3.org/2000/svg">
+              <defs><linearGradient id="coachBody" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#fff"/><stop offset="1" stopColor="#cad9e7"/></linearGradient><linearGradient id="coachGlass"><stop stopColor="#142b42"/><stop offset="1" stopColor="#346985"/></linearGradient></defs>
+              <path d="M8 82V27Q8 12 29 12H231Q255 12 264 35L271 74V96H8Z" fill="url(#coachBody)" stroke="#9fb4cb" strokeWidth="1.5"/>
+              <path d="M18 22H229Q246 22 252 39L257 52H18Z" fill="url(#coachGlass)"/>
+              {[52,89,126,163,200,234].map(x=><path key={x} d={`M${x} 22V52`} stroke="#a9bfcc" strokeWidth="2"/>)}
+              <path d="M10 86Q53 66 91 85T179 85Q215 70 267 78" fill="none" stroke="#0645b5" strokeWidth="5"/>
+              <path d="M10 92Q53 72 91 91T179 91Q215 76 267 84" fill="none" stroke="#e50914" strokeWidth="2.5"/>
+              <rect x="105" y="55" width="81" height="29" rx="3" fill="#fff"/>
+              <image href="/sjt-logo.svg" x="107" y="56" width="77" height="27"/>
+              <rect x="258" y="68" width="12" height="7" rx="3" fill="#fff3bd"/><rect x="8" y="70" width="5" height="8" rx="2" fill="#e50914"/>
+              {[49,222].map(x=><g key={x}><circle cx={x} cy="97" r="15" fill="#182739"/><circle cx={x} cy="97" r="7" fill="#a9bacb"/><circle cx={x} cy="97" r="3" fill="#62788c"/></g>)}
+              <path d="M258 40h12v10" fill="none" stroke="#283e54" strokeWidth="3"/>
+            </svg>
+          </div>
+        </div>
+        <div className="fleet-auth-wrap">
+        <section className="fleet-auth">
+          <div className="fleet-auth-icon"><Car size={30} /></div>
+          <h2>Login to Fleet Platform</h2>
+          <p className="fleet-subtitle">Secure access for drivers and staff.</p>
           {mock ? (
-            <>
+            <div className="fleet-preview">
               <p>Preview with sample records</p>
               {["admin", "driver"].map((role) => (
                 <button key={role} onClick={() => login({ role })}>
                   Preview as {role}
                 </button>
               ))}
-            </>
+            </div>
           ) : (
             <>
-              <div id="google" />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -173,23 +207,22 @@ function App() {
               >
                 <label>
                   Driver ID
-                  <input required name="code" autoComplete="username" />
+                  <input required name="code" autoComplete="username" placeholder="Enter your driver ID" />
                 </label>
                 <label>
                   Password
-                  <input
-                    required
-                    type="password"
-                    name="password"
-                    autoComplete="current-password"
-                  />
+                  <input required type="password" name="password" autoComplete="current-password" placeholder="Enter your password" />
                 </label>
-                <button disabled={busy}>Driver sign in</button>
+                <button className="fleet-submit" disabled={busy}>{busy ? "Signing in…" : "Driver sign in"}</button>
               </form>
+              <div className="fleet-divider">Staff / admin access</div>
+              <div id="google" />
             </>
           )}
           <p role="alert">{err}</p>
+          <p className="fleet-security"><ShieldCheck /> Authorised personnel only</p>
         </section>
+        </div>
       </main>
     );
   const { actor, bills, drivers, vehicles, jobs, documents, expenses } = d,
